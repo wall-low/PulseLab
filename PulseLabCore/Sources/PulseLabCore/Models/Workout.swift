@@ -1,0 +1,77 @@
+import Foundation
+
+public struct Workout: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public var sportType: SportType
+    public var startDate: Date
+    public var endDate: Date
+    public var durationSec: Double
+    public var movingDurationSec: Double?
+    public var distanceMeters: Double?
+    public var elevationGainMeters: Double?
+    public var elevationLossMeters: Double?
+    public var avgHeartRate: Double?
+    public var maxHeartRate: Double?
+    public var activeEnergyKcal: Double?
+    public var trimp: Double?
+    public var rpe: Int?
+    public var snowCondition: SnowCondition?
+    public var temperatureCelsius: Double?
+    public var poolLengthMeters: Double?
+    public var notes: String?
+    public var sourceApp: String
+    public var calcVersion: String?
+    public var updatedAt: Date
+    public var userUpdatedAt: Date?
+    public var isDeleted: Bool
+
+    public init(
+        id: UUID = UUID(),
+        sportType: SportType,
+        startDate: Date,
+        endDate: Date,
+        durationSec: Double,
+        movingDurationSec: Double? = nil,
+        distanceMeters: Double? = nil,
+        elevationGainMeters: Double? = nil,
+        elevationLossMeters: Double? = nil,
+        avgHeartRate: Double? = nil,
+        maxHeartRate: Double? = nil,
+        activeEnergyKcal: Double? = nil,
+        trimp: Double? = nil,
+        rpe: Int? = nil,
+        snowCondition: SnowCondition? = nil,
+        temperatureCelsius: Double? = nil,
+        poolLengthMeters: Double? = nil,
+        notes: String? = nil,
+        sourceApp: String = "Apple Workout",
+        calcVersion: String? = nil,
+        updatedAt: Date = Date(),
+        userUpdatedAt: Date? = nil,
+        isDeleted: Bool = false
+    ) {
+        self.id = id
+        self.sportType = sportType
+        self.startDate = startDate
+        self.endDate = endDate
+        self.durationSec = durationSec
+        self.movingDurationSec = movingDurationSec
+        self.distanceMeters = distanceMeters
+        self.elevationGainMeters = elevationGainMeters
+        self.elevationLossMeters = elevationLossMeters
+        self.avgHeartRate = avgHeartRate
+        self.maxHeartRate = maxHeartRate
+        self.activeEnergyKcal = activeEnergyKcal
+        self.trimp = trimp
+        self.rpe = rpe
+        self.snowCondition = snowCondition
+        self.temperatureCelsius = temperatureCelsius
+        self.poolLengthMeters = poolLengthMeters
+        self.notes = notes
+        self.sourceApp = sourceApp
+        self.calcVersion = calcVersion
+        self.updatedAt = updatedAt
+        self.userUpdatedAt = userUpdatedAt
+        self.isDeleted = isDeleted
+    }
+}

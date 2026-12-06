@@ -1,0 +1,596 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A66D07B4CC7CCB46E80E52FB /* PulseLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D91916509AC3BB68FA8C9176 /* PulseLabApp.swift */; };
+		6A43DEBF49BC69857D9CCAAD /* PulseLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D91916509AC3BB68FA8C9176 /* PulseLabApp.swift */; };
+		07A8073F49A0B34E15DE3615 /* PulseLabStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E03A5B19C86311E6D3AD376 /* PulseLabStore.swift */; };
+		7DABC8327FD6733C8991B579 /* PulseLabStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E03A5B19C86311E6D3AD376 /* PulseLabStore.swift */; };
+		A3FDB44C22D89CD90CB18A60 /* HealthKitImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */; };
+		2F869D2BF153D16CCDD1339C /* HealthKitImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */; };
+		FCD1DA960C5CF95101249B37 /* WatchConnectivityReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */; };
+		AEDB59861F9D9B911DB6EA65 /* WatchConnectivityReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */; };
+		DB9E348E0A207F63D2A7C68B /* AIBridgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CAF94F0D1A51324851E8DA /* AIBridgeView.swift */; };
+		BF117EF1FE088D5D4895B45C /* AIBridgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CAF94F0D1A51324851E8DA /* AIBridgeView.swift */; };
+		BE52705778552FFB35E76480 /* ComparisonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C783F630F350C7673275C00 /* ComparisonsView.swift */; };
+		4AD9ABC0D6175B62F7EB21CA /* ComparisonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C783F630F350C7673275C00 /* ComparisonsView.swift */; };
+		42A456E706B3406BC168385C /* MetricCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F61A9CC4A01E807ECFC16A /* MetricCard.swift */; };
+		CA4E298C1E1D00DDC9634C47 /* MetricCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F61A9CC4A01E807ECFC16A /* MetricCard.swift */; };
+		65C994C6F96152432800D53C /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAA59D424489A06B21F3FDC /* DashboardView.swift */; };
+		81BDE5CC75DEE02674932A96 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAA59D424489A06B21F3FDC /* DashboardView.swift */; };
+		46792501FF0235CB2EB1E83B /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F810164C06B7E872D4EDCC /* HistoryView.swift */; };
+		C106E073B0E6524D05D1A610 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F810164C06B7E872D4EDCC /* HistoryView.swift */; };
+		FB3A9727810F76603E3EA7E0 /* RecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */; };
+		EDF44C9E56A8B47E358EEDB3 /* RecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */; };
+		A97C9C54B9B8CB07E745FECE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C225EEA6DBE63852074099 /* RootView.swift */; };
+		C0F20ED9F526EA99EDC72D1B /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C225EEA6DBE63852074099 /* RootView.swift */; };
+		BC7C2991BD8A28A3BCFCC7D0 /* SettingsSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */; };
+		B17215C0E9499808A3FF21B5 /* SettingsSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */; };
+		D827236AC920225F42B4AB7F /* SkiAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8AAC11C6236012F00571B5 /* SkiAnalyticsView.swift */; };
+		40E884C93ACACD692D642153 /* SkiAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8AAC11C6236012F00571B5 /* SkiAnalyticsView.swift */; };
+		CDAD5CB321C3A844937F37DD /* SwimAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD7CE258CB180CBBA7F0D40 /* SwimAnalyticsView.swift */; };
+		B730AB488DB6B367BB02D503 /* SwimAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD7CE258CB180CBBA7F0D40 /* SwimAnalyticsView.swift */; };
+		26C5D6727097F32F27E7BCBC /* TrainingLoadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 512454D7695C62FA2DDB8B79 /* TrainingLoadView.swift */; };
+		C77E83C84439C8366ADA4530 /* TrainingLoadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 512454D7695C62FA2DDB8B79 /* TrainingLoadView.swift */; };
+		6D0A45F4BA07C8485CE2F14E /* WorkoutDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D9A1F9A7EBB5F77A32B4899 /* WorkoutDetailView.swift */; };
+		140239044107181F3618DC00 /* WorkoutDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D9A1F9A7EBB5F77A32B4899 /* WorkoutDetailView.swift */; };
+		6994ECB9CB7D6BFE84438193 /* PulseLabWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81A8D651BE2D2156A7273C25 /* PulseLabWatchApp.swift */; };
+		EFBABC7348DCD97B0E59B9BC /* SkiLiveSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C540B284851D4A98AD5C655 /* SkiLiveSessionView.swift */; };
+		54C1F21E12B791AE43BBF52F /* SkiStartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAFF443E75C17EE073979FF7 /* SkiStartView.swift */; };
+		CF5D8E9A0200B710B2A7CF91 /* SkiSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0FC4724424269438FCED2A /* SkiSummaryView.swift */; };
+		5B069C0FC0D4B69CA2070E48 /* SkiWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E09C766293CB1E409BE4B20 /* SkiWorkoutManager.swift */; };
+		B71407B2B5EF440142FACED3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 21CC64E83BABB05DB13B6CB6 /* Assets.xcassets */; };
+		99C5310213CBCF71540FBE88 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 21CC64E83BABB05DB13B6CB6 /* Assets.xcassets */; };
+		6B96C761C8F61B4047334A4C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 60CEAC8FB236B74253B33B84 /* Assets.xcassets */; };
+		7744D6B66545BE3813CB2F8F /* PulseLabCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7FCDEA39404C84D46D85D262 /* PulseLabCore */; };
+		01366F2B1FEA4B9E948666FB /* PulseLabCore in Frameworks */ = {isa = PBXBuildFile; productRef = A310D603A1498A3B3C7359E2 /* PulseLabCore */; };
+		E12A0CD3B928F3B0762275DC /* PulseLabCore in Frameworks */ = {isa = PBXBuildFile; productRef = F8C3CC4F50A66191AEAA5D6F /* PulseLabCore */; };
+		5E018ABC40AAF54FF1309209 /* PulseLabWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B297753BAAC3D409B8B6D7F6 /* PulseLabWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B5AE465099E05AAB6E0EBCAB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1781F676DEDF5767F3243DB0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8D50F0BE258C02669549AAB7;
+			remoteInfo = PulseLabWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4ADD267CDC54B96A974BC9A5 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				5E018ABC40AAF54FF1309209 /* PulseLabWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		7F01AC3C9A9724662F933A7A /* PulseLabMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseLabMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		52A391DF38EC743CBD3285E8 /* PulseLabDesktop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseLabDesktop.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B297753BAAC3D409B8B6D7F6 /* PulseLabWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseLabWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D91916509AC3BB68FA8C9176 /* PulseLabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PulseLabApp.swift"; path = "PulseLabApp/Sources/App/PulseLabApp.swift"; sourceTree = SOURCE_ROOT; };
+		7E03A5B19C86311E6D3AD376 /* PulseLabStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PulseLabStore.swift"; path = "PulseLabApp/Sources/App/PulseLabStore.swift"; sourceTree = SOURCE_ROOT; };
+		5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HealthKitImporter.swift"; path = "PulseLabApp/Sources/Services/HealthKitImporter.swift"; sourceTree = SOURCE_ROOT; };
+		32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WatchConnectivityReceiver.swift"; path = "PulseLabApp/Sources/Services/WatchConnectivityReceiver.swift"; sourceTree = SOURCE_ROOT; };
+		95CAF94F0D1A51324851E8DA /* AIBridgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AIBridgeView.swift"; path = "PulseLabApp/Sources/Views/AIBridgeView.swift"; sourceTree = SOURCE_ROOT; };
+		9C783F630F350C7673275C00 /* ComparisonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ComparisonsView.swift"; path = "PulseLabApp/Sources/Views/ComparisonsView.swift"; sourceTree = SOURCE_ROOT; };
+		38F61A9CC4A01E807ECFC16A /* MetricCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MetricCard.swift"; path = "PulseLabApp/Sources/Views/Components/MetricCard.swift"; sourceTree = SOURCE_ROOT; };
+		9CAA59D424489A06B21F3FDC /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DashboardView.swift"; path = "PulseLabApp/Sources/Views/DashboardView.swift"; sourceTree = SOURCE_ROOT; };
+		B6F810164C06B7E872D4EDCC /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoryView.swift"; path = "PulseLabApp/Sources/Views/HistoryView.swift"; sourceTree = SOURCE_ROOT; };
+		CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecoveryView.swift"; path = "PulseLabApp/Sources/Views/RecoveryView.swift"; sourceTree = SOURCE_ROOT; };
+		22C225EEA6DBE63852074099 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootView.swift"; path = "PulseLabApp/Sources/Views/RootView.swift"; sourceTree = SOURCE_ROOT; };
+		DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsSyncView.swift"; path = "PulseLabApp/Sources/Views/SettingsSyncView.swift"; sourceTree = SOURCE_ROOT; };
+		DD8AAC11C6236012F00571B5 /* SkiAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SkiAnalyticsView.swift"; path = "PulseLabApp/Sources/Views/SkiAnalyticsView.swift"; sourceTree = SOURCE_ROOT; };
+		6CD7CE258CB180CBBA7F0D40 /* SwimAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SwimAnalyticsView.swift"; path = "PulseLabApp/Sources/Views/SwimAnalyticsView.swift"; sourceTree = SOURCE_ROOT; };
+		512454D7695C62FA2DDB8B79 /* TrainingLoadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TrainingLoadView.swift"; path = "PulseLabApp/Sources/Views/TrainingLoadView.swift"; sourceTree = SOURCE_ROOT; };
+		4D9A1F9A7EBB5F77A32B4899 /* WorkoutDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WorkoutDetailView.swift"; path = "PulseLabApp/Sources/Views/WorkoutDetailView.swift"; sourceTree = SOURCE_ROOT; };
+		81A8D651BE2D2156A7273C25 /* PulseLabWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PulseLabWatchApp.swift"; path = "PulseLabWatch/Sources/PulseLabWatchApp.swift"; sourceTree = SOURCE_ROOT; };
+		9C540B284851D4A98AD5C655 /* SkiLiveSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SkiLiveSessionView.swift"; path = "PulseLabWatch/Sources/SkiLiveSessionView.swift"; sourceTree = SOURCE_ROOT; };
+		EAFF443E75C17EE073979FF7 /* SkiStartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SkiStartView.swift"; path = "PulseLabWatch/Sources/SkiStartView.swift"; sourceTree = SOURCE_ROOT; };
+		BD0FC4724424269438FCED2A /* SkiSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SkiSummaryView.swift"; path = "PulseLabWatch/Sources/SkiSummaryView.swift"; sourceTree = SOURCE_ROOT; };
+		2E09C766293CB1E409BE4B20 /* SkiWorkoutManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SkiWorkoutManager.swift"; path = "PulseLabWatch/Sources/SkiWorkoutManager.swift"; sourceTree = SOURCE_ROOT; };
+		21CC64E83BABB05DB13B6CB6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "PulseLabApp/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+		60CEAC8FB236B74253B33B84 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "PulseLabWatch/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		25CA6AB7CFB8B3A51069D4F8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7744D6B66545BE3813CB2F8F /* PulseLabCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9DC0005C2616B8FD8C6345A3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				01366F2B1FEA4B9E948666FB /* PulseLabCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D094796EB8D6B5124CD2D962 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E12A0CD3B928F3B0762275DC /* PulseLabCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0A85897F1A32FE9B91C081CD = {
+			isa = PBXGroup;
+			children = (
+				3DFE442710E429386E53D077 /* PulseLabApp */,
+				8D30E398B4E5578119E0D1FB /* PulseLabWatch */,
+				B88D7E26791946AEFDCC8BB7 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		3DFE442710E429386E53D077 /* PulseLabApp */ = {
+			isa = PBXGroup;
+			children = (
+				D91916509AC3BB68FA8C9176 /* PulseLabApp.swift */,
+				7E03A5B19C86311E6D3AD376 /* PulseLabStore.swift */,
+				5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */,
+				32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */,
+				95CAF94F0D1A51324851E8DA /* AIBridgeView.swift */,
+				9C783F630F350C7673275C00 /* ComparisonsView.swift */,
+				38F61A9CC4A01E807ECFC16A /* MetricCard.swift */,
+				9CAA59D424489A06B21F3FDC /* DashboardView.swift */,
+				B6F810164C06B7E872D4EDCC /* HistoryView.swift */,
+				CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */,
+				22C225EEA6DBE63852074099 /* RootView.swift */,
+				DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */,
+				DD8AAC11C6236012F00571B5 /* SkiAnalyticsView.swift */,
+				6CD7CE258CB180CBBA7F0D40 /* SwimAnalyticsView.swift */,
+				512454D7695C62FA2DDB8B79 /* TrainingLoadView.swift */,
+				4D9A1F9A7EBB5F77A32B4899 /* WorkoutDetailView.swift */,
+				21CC64E83BABB05DB13B6CB6 /* Assets.xcassets */,
+			);
+			name = PulseLabApp;
+			sourceTree = "<group>";
+		};
+		8D30E398B4E5578119E0D1FB /* PulseLabWatch */ = {
+			isa = PBXGroup;
+			children = (
+				81A8D651BE2D2156A7273C25 /* PulseLabWatchApp.swift */,
+				9C540B284851D4A98AD5C655 /* SkiLiveSessionView.swift */,
+				EAFF443E75C17EE073979FF7 /* SkiStartView.swift */,
+				BD0FC4724424269438FCED2A /* SkiSummaryView.swift */,
+				2E09C766293CB1E409BE4B20 /* SkiWorkoutManager.swift */,
+				60CEAC8FB236B74253B33B84 /* Assets.xcassets */,
+			);
+			name = PulseLabWatch;
+			sourceTree = "<group>";
+		};
+		B88D7E26791946AEFDCC8BB7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7F01AC3C9A9724662F933A7A /* PulseLabMobile.app */,
+				52A391DF38EC743CBD3285E8 /* PulseLabDesktop.app */,
+				B297753BAAC3D409B8B6D7F6 /* PulseLabWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		711B5CFAB360ECEC8DB489AF /* PulseLabMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA0C326A70365E2D9DEA12E1;
+			buildPhases = (
+				B13F1B339DA8F37C35B2B7EA /* Sources */,
+				25CA6AB7CFB8B3A51069D4F8 /* Frameworks */,
+				9DC5D8DE17F24288E550B438 /* Resources */,
+				4ADD267CDC54B96A974BC9A5 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B6386598402F7963CA772240 /* PBXTargetDependency */,
+			);
+			name = PulseLabMobile;
+			packageProductDependencies = (
+				7FCDEA39404C84D46D85D262 /* PulseLabCore */,
+			);
+			productName = PulseLabMobile;
+			productReference = 7F01AC3C9A9724662F933A7A /* PulseLabMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+		32A1314C1E529358032FF969 /* PulseLabDesktop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E1D5642B59553DD1D4647EE2;
+			buildPhases = (
+				6D2A4095109D80AB8EE91CF7 /* Sources */,
+				9DC0005C2616B8FD8C6345A3 /* Frameworks */,
+				3E2787E38688F652FA56D637 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PulseLabDesktop;
+			packageProductDependencies = (
+				A310D603A1498A3B3C7359E2 /* PulseLabCore */,
+			);
+			productName = PulseLabDesktop;
+			productReference = 52A391DF38EC743CBD3285E8 /* PulseLabDesktop.app */;
+			productType = "com.apple.product-type.application";
+		};
+		8D50F0BE258C02669549AAB7 /* PulseLabWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 288ADFF4E13A3B3747CCA08D;
+			buildPhases = (
+				CD8E38A0FAC0956D66C195A3 /* Sources */,
+				D094796EB8D6B5124CD2D962 /* Frameworks */,
+				F29229DD6649B133E906111B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PulseLabWatch;
+			packageProductDependencies = (
+				F8C3CC4F50A66191AEAA5D6F /* PulseLabCore */,
+			);
+			productName = PulseLabWatch;
+			productReference = B297753BAAC3D409B8B6D7F6 /* PulseLabWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1781F676DEDF5767F3243DB0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = C1B0D475F7746409ADBE8D6F;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ru,
+				en,
+				Base,
+			);
+			mainGroup = 0A85897F1A32FE9B91C081CD;
+			packageReferences = (
+				F75A9996959EA9A464475FCC /* XCLocalSwiftPackageReference "PulseLabCore" */,
+			);
+			productRefGroup = B88D7E26791946AEFDCC8BB7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				711B5CFAB360ECEC8DB489AF /* PulseLabMobile */,
+				8D50F0BE258C02669549AAB7 /* PulseLabWatch */,
+				32A1314C1E529358032FF969 /* PulseLabDesktop */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9DC5D8DE17F24288E550B438 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B71407B2B5EF440142FACED3 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3E2787E38688F652FA56D637 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				99C5310213CBCF71540FBE88 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F29229DD6649B133E906111B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6B96C761C8F61B4047334A4C /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B13F1B339DA8F37C35B2B7EA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A66D07B4CC7CCB46E80E52FB /* PulseLabApp.swift in Sources */,
+				07A8073F49A0B34E15DE3615 /* PulseLabStore.swift in Sources */,
+				A3FDB44C22D89CD90CB18A60 /* HealthKitImporter.swift in Sources */,
+				FCD1DA960C5CF95101249B37 /* WatchConnectivityReceiver.swift in Sources */,
+				DB9E348E0A207F63D2A7C68B /* AIBridgeView.swift in Sources */,
+				BE52705778552FFB35E76480 /* ComparisonsView.swift in Sources */,
+				42A456E706B3406BC168385C /* MetricCard.swift in Sources */,
+				65C994C6F96152432800D53C /* DashboardView.swift in Sources */,
+				46792501FF0235CB2EB1E83B /* HistoryView.swift in Sources */,
+				FB3A9727810F76603E3EA7E0 /* RecoveryView.swift in Sources */,
+				A97C9C54B9B8CB07E745FECE /* RootView.swift in Sources */,
+				BC7C2991BD8A28A3BCFCC7D0 /* SettingsSyncView.swift in Sources */,
+				D827236AC920225F42B4AB7F /* SkiAnalyticsView.swift in Sources */,
+				CDAD5CB321C3A844937F37DD /* SwimAnalyticsView.swift in Sources */,
+				26C5D6727097F32F27E7BCBC /* TrainingLoadView.swift in Sources */,
+				6D0A45F4BA07C8485CE2F14E /* WorkoutDetailView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6D2A4095109D80AB8EE91CF7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6A43DEBF49BC69857D9CCAAD /* PulseLabApp.swift in Sources */,
+				7DABC8327FD6733C8991B579 /* PulseLabStore.swift in Sources */,
+				2F869D2BF153D16CCDD1339C /* HealthKitImporter.swift in Sources */,
+				AEDB59861F9D9B911DB6EA65 /* WatchConnectivityReceiver.swift in Sources */,
+				BF117EF1FE088D5D4895B45C /* AIBridgeView.swift in Sources */,
+				4AD9ABC0D6175B62F7EB21CA /* ComparisonsView.swift in Sources */,
+				CA4E298C1E1D00DDC9634C47 /* MetricCard.swift in Sources */,
+				81BDE5CC75DEE02674932A96 /* DashboardView.swift in Sources */,
+				C106E073B0E6524D05D1A610 /* HistoryView.swift in Sources */,
+				EDF44C9E56A8B47E358EEDB3 /* RecoveryView.swift in Sources */,
+				C0F20ED9F526EA99EDC72D1B /* RootView.swift in Sources */,
+				B17215C0E9499808A3FF21B5 /* SettingsSyncView.swift in Sources */,
+				40E884C93ACACD692D642153 /* SkiAnalyticsView.swift in Sources */,
+				B730AB488DB6B367BB02D503 /* SwimAnalyticsView.swift in Sources */,
+				C77E83C84439C8366ADA4530 /* TrainingLoadView.swift in Sources */,
+				140239044107181F3618DC00 /* WorkoutDetailView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD8E38A0FAC0956D66C195A3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6994ECB9CB7D6BFE84438193 /* PulseLabWatchApp.swift in Sources */,
+				EFBABC7348DCD97B0E59B9BC /* SkiLiveSessionView.swift in Sources */,
+				54C1F21E12B791AE43BBF52F /* SkiStartView.swift in Sources */,
+				CF5D8E9A0200B710B2A7CF91 /* SkiSummaryView.swift in Sources */,
+				5B069C0FC0D4B69CA2070E48 /* SkiWorkoutManager.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B6386598402F7963CA772240 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8D50F0BE258C02669549AAB7 /* PulseLabWatch */;
+			targetProxy = B5AE465099E05AAB6E0EBCAB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AF0A65BA7807AF8DBEB72761 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		DD8D5369EB73B6CB6D4E1528 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F51AE8EA6BB900935187A8B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PulseLabApp/Config/PulseLabMobile.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0E82FE79CDE31B36BFA0094 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PulseLabApp/Config/PulseLabMobile.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BBED63B761B9868844ACBD75 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.desktop;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+			};
+			name = Debug;
+		};
+		CC3454295E42CAA3BBE1F16E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.desktop;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+			};
+			name = Release;
+		};
+		F96AFC0CD5635AD2B32381D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PulseLabWatch/Config/PulseLabWatch.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PulseLabWatch/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "PulseLab Ski";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.pulselab.mobile;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		C4CD8C1007B06FA85DFA86AF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PulseLabWatch/Config/PulseLabWatch.entitlements;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PulseLabWatch/Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "PulseLab Ski";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.pulselab.mobile;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C1B0D475F7746409ADBE8D6F /* Build configuration list for PBXProject "PulseLab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AF0A65BA7807AF8DBEB72761 /* Debug */,
+				DD8D5369EB73B6CB6D4E1528 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DA0C326A70365E2D9DEA12E1 /* Build configuration list for PBXNativeTarget "PulseLabMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F51AE8EA6BB900935187A8B8 /* Debug */,
+				C0E82FE79CDE31B36BFA0094 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E1D5642B59553DD1D4647EE2 /* Build configuration list for PBXNativeTarget "PulseLabDesktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BBED63B761B9868844ACBD75 /* Debug */,
+				CC3454295E42CAA3BBE1F16E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		288ADFF4E13A3B3747CCA08D /* Build configuration list for PBXNativeTarget "PulseLabWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F96AFC0CD5635AD2B32381D3 /* Debug */,
+				C4CD8C1007B06FA85DFA86AF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F75A9996959EA9A464475FCC /* XCLocalSwiftPackageReference "PulseLabCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = PulseLabCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7FCDEA39404C84D46D85D262 /* PulseLabCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F75A9996959EA9A464475FCC /* XCLocalSwiftPackageReference "PulseLabCore" */;
+			productName = PulseLabCore;
+		};
+		A310D603A1498A3B3C7359E2 /* PulseLabCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F75A9996959EA9A464475FCC /* XCLocalSwiftPackageReference "PulseLabCore" */;
+			productName = PulseLabCore;
+		};
+		F8C3CC4F50A66191AEAA5D6F /* PulseLabCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F75A9996959EA9A464475FCC /* XCLocalSwiftPackageReference "PulseLabCore" */;
+			productName = PulseLabCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 1781F676DEDF5767F3243DB0 /* Project object */;
+}

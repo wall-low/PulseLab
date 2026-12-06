@@ -1,0 +1,171 @@
+import SwiftUI
+import Charts
+import PulseLabCore
+
+public struct DashboardView: View {
+    let store: PulseLabStore
+
+    private var latestPerf: DailyPerformance? { store.dailyPerformance.last }
+    private var latestBio: DailyBiometrics? { store.dailyBiometrics.last }
+    private var recent7DaysDistanceKm: Double {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? .distantPast
+        return store.workouts
+            .filter { $0.startDate >= cutoff }
+            .compactMap(\.distanceMeters)
+            .reduce(0, +) / 1000.0
+    }
+
+    public var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                // Верхний ряд KPI
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 14)], spacing: 14) {
+                    MetricCard(
+                        title: "Восстановление",
+                        value: latestPerf?.recoveryScore.map { String(format: "%.0f / 100", $0) } ?? "–",
+                        subtitle: latestPerf?.readinessScore.map { String(format: "Готовность: %.0f", $0) },
+                        systemImage: "heart.circle.fill",
+                        tint: .green
+                    )
+                    MetricCard(
+                        title: "Форма (CTL)",
+                        value: latestPerf.map { String(format: "%.1f", $0.ctl) } ?? "–",
+                        subtitle: latestPerf.map { String(format: "Свежесть TSB: %+.1f", $0.tsb) },
+                        systemImage: "chart.line.uptrend.xyaxis",
+                        tint: .blue
+                    )
+                    MetricCard(
+                        title: "HRV (SDNN)",
+                        value: latestBio?.hrvSDNNMs.map { String(format: "%.0f мс", $0) } ?? "–",
+                        subtitle: latestBio?.restingHeartRateBpm.map { String(format: "Пульс покоя: %.0f", $0) },
+                        systemImage: "waveform.path.ecg",
+                        tint: .purple
+                    )
+                    MetricCard(
+                        title: "Объём за 7 дн.",
+                        value: String(format: "%.1f км", recent7DaysDistanceKm),
+                        subtitle: "\(store.workouts.count) тренировок в базе",
+                        systemImage: "figure.skiing.crosscountry",
+                        tint: .cyan
+                    )
+                }
+
+                // График Форма / Усталость за 30 дней
+                if !store.dailyPerformance.isEmpty {
+                    SectionCard(title: "Динамика формы и усталости", subtitle: "CTL (форма 42 дн.) и ATL (усталость 7 дн.)") {
+                        Chart {
+                            ForEach(store.dailyPerformance.suffix(30)) { day in
+                                LineMark(
+                                    x: .value("Дата", day.dateKey),
+                                    y: .value("CTL", day.ctl),
+                                    series: .value("Метрика", "Форма (CTL)")
+                                )
+                                .foregroundStyle(.blue)
+                                .interpolationMethod(.catmullRom)
+                                .lineStyle(StrokeStyle(lineWidth: 2.5))
+
+                                LineMark(
+                                    x: .value("Дата", day.dateKey),
+                                    y: .value("ATL", day.atl),
+                                    series: .value("Метрика", "Усталость (ATL)")
+                                )
+                                .foregroundStyle(.orange)
+                                .interpolationMethod(.catmullRom)
+                                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                            }
+                        }
+                        .chartXAxis(.hidden)
+                        .frame(height: 200)
+                    }
+                }
+
+                // Последние тренировки
+                SectionCard(title: "Последние тренировки", subtitle: "Нажми, чтобы открыть подробный разбор") {
+                    if store.workouts.isEmpty {
+                        ContentUnavailableView(
+                            "Нет тренировок",
+                            systemImage: "figure.skiing.crosscountry",
+                            description: Text("Импортируй данные из Apple Health на iPhone или загрузи демо-данные в Настройках.")
+                        )
+                    } else {
+                        VStack(spacing: 10) {
+                            ForEach(store.workouts.prefix(6)) { workout in
+                                NavigationLink {
+                                    WorkoutDetailView(workout: workout, store: store)
+                                } label: {
+                                    WorkoutRowView(workout: workout)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .navigationTitle("PulseLab")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    store.copyToClipboard(store.buildRecentPeriodAIReport(days: 14))
+                } label: {
+                    Label("Отчёт для AI", systemImage: "sparkles")
+                }
+            }
+        }
+    }
+}
+
+public struct WorkoutRowView: View {
+    let workout: Workout
+
+    private static let dateFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .short
+        return df
+    }()
+
+    public var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(workout.sportType.tintColor.opacity(0.15))
+                    .frame(width: 44, height: 44)
+                Image(systemName: workout.sportType.symbolName)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(workout.sportType.tintColor)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(workout.sportType.displayName)
+                    .font(.headline)
+                Text(Self.dateFormatter.string(from: workout.startDate))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 3) {
+                if let dist = workout.distanceMeters, dist > 0 {
+                    Text(String(format: "%.2f км", dist / 1000.0))
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                }
+                HStack(spacing: 8) {
+                    Text(WorkoutExporters.formatDuration(workout.durationSec))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let hr = workout.avgHeartRate {
+                        Text(String(format: "%.0f уд", hr))
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}

@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Swift Package Manager & Xcode build artifacts
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# Local databases & backups
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.pulselab-backup

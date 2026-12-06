@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSHealthShareUsageDescription</key>
+    <string>PulseLab читает пульс и показатели тренировки во время лыжной сессии.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>PulseLab сохраняет лыжные тренировки и GPS-маршруты в Apple Health.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>PulseLab использует GPS на Apple Watch для расчёта скорости, дистанции, рельефа и маршрута на лыжах.</string>
+    <key>NSMotionUsageDescription</key>
+    <string>PulseLab использует акселерометр Apple Watch для экспериментального анализа ритма конькового хода.</string>
+    <key>WKBackgroundModes</key>
+    <array>
+        <string>workout-processing</string>
+    </array>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>location</string>
+    </array>
+</dict>
+</plist>

@@ -58,9 +58,11 @@ public enum PerformanceEngine {
         }
 
         if let avgHR = avgHeartRate, avgHR > profile.restingHeartRate, durationSec > 0 {
-            let durMin = durationSec / 60.0
+            let pauseSec = pauses.reduce(0.0) { $0 + max(0, $1.endOffsetSec - $1.startOffsetSec) }
+            let activeDurMin = max(0, durationSec - pauseSec) / 60.0
+            guard activeDurMin > 0 else { return nil }
             let hrr = max(0, min(1.05, (avgHR - profile.restingHeartRate) / hrReserve))
-            return durMin * hrr * a * exp(k * hrr)
+            return activeDurMin * hrr * a * exp(k * hrr)
         }
 
         // Явный sRPE fallback только если пользователь сам ввёл RPE
@@ -116,7 +118,7 @@ public enum PerformanceEngine {
         formatter.timeZone = calendar.timeZone
 
         var trimpByDay: [String: Double] = [:]
-        for w in workouts where !w.isDeleted {
+        for w in workouts where !w.isDeleted && w.effectiveIncludeInTrainingLoad {
             let key = formatter.string(from: w.startDate)
             trimpByDay[key, default: 0] += (w.trimp ?? 0)
         }

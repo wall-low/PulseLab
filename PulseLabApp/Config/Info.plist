@@ -2,15 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>NSHealthShareUsageDescription</key>
-    <string>PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV и сон для расчёта спортивной аналитики.</string>
-    <key>NSHealthUpdateUsageDescription</key>
-    <string>PulseLab сохраняет записанные тренировки в Apple Health.</string>
-    <key>NSLocalNetworkUsageDescription</key>
-    <string>PulseLab использует локальную сеть и Peer-to-Peer Wi-Fi для прямой синхронизации тренировок между iPhone и Mac.</string>
-    <key>NSBonjourServices</key>
-    <array>
-        <string>_pulselab-sync._tcp</string>
-    </array>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_pulselab-sync._tcp</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV и сон для расчёта спортивной аналитики.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>PulseLab сохраняет записанные тренировки в Apple Health.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>PulseLab использует локальную сеть и Peer-to-Peer Wi-Fi для прямой синхронизации тренировок между iPhone и Mac.</string>
 </dict>
 </plist>

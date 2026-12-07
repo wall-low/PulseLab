@@ -27,9 +27,9 @@ public final class PulseLabRepository: Sendable {
             INSERT INTO workouts (
                 id, sport_type, start_date, end_date, duration_sec, moving_duration_sec,
                 distance_m, elevation_gain_m, elevation_loss_m, avg_hr, max_hr,
-                active_energy_kcal, trimp, rpe, snow_condition, temperature_c,
+                active_energy_kcal, trimp, include_in_load, rpe, snow_condition, temperature_c,
                 pool_length_m, notes, source_app, calc_version, updated_at, user_updated_at, is_deleted
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 sport_type = CASE
                     WHEN excluded.user_updated_at IS NOT NULL AND (workouts.user_updated_at IS NULL OR excluded.user_updated_at >= workouts.user_updated_at)
@@ -48,6 +48,11 @@ public final class PulseLabRepository: Sendable {
                 max_hr = COALESCE(excluded.max_hr, workouts.max_hr),
                 active_energy_kcal = COALESCE(excluded.active_energy_kcal, workouts.active_energy_kcal),
                 trimp = COALESCE(excluded.trimp, workouts.trimp),
+                include_in_load = CASE
+                    WHEN excluded.user_updated_at IS NOT NULL AND (workouts.user_updated_at IS NULL OR excluded.user_updated_at >= workouts.user_updated_at)
+                    THEN excluded.include_in_load
+                    ELSE COALESCE(workouts.include_in_load, excluded.include_in_load)
+                END,
                 rpe = CASE
                     WHEN excluded.user_updated_at IS NOT NULL AND (workouts.user_updated_at IS NULL OR excluded.user_updated_at >= workouts.user_updated_at)
                     THEN excluded.rpe
@@ -96,6 +101,7 @@ public final class PulseLabRepository: Sendable {
             .optionalReal(workout.maxHeartRate),
             .optionalReal(workout.activeEnergyKcal),
             .optionalReal(workout.trimp),
+            workout.includeInTrainingLoad.map { .bool($0) } ?? .null,
             .optionalInt(workout.rpe),
             .optionalText(workout.snowCondition?.rawValue),
             .optionalReal(workout.temperatureCelsius),
@@ -816,6 +822,7 @@ public final class PulseLabRepository: Sendable {
             maxHeartRate: row.double("max_hr"),
             activeEnergyKcal: row.double("active_energy_kcal"),
             trimp: row.double("trimp"),
+            includeInTrainingLoad: row.int("include_in_load").map { $0 != 0 },
             rpe: row.int("rpe"),
             snowCondition: row.string("snow_condition").flatMap(SnowCondition.init(rawValue:)),
             temperatureCelsius: row.double("temperature_c"),

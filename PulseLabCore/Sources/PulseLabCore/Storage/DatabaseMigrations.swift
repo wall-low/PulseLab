@@ -1,7 +1,7 @@
 import Foundation
 
 public enum DatabaseMigrations {
-    public static let currentVersion = 3
+    public static let currentVersion = 4
 
     public static func migrate(_ db: SQLiteDatabase) throws {
         try db.execute("""
@@ -44,7 +44,22 @@ public enum DatabaseMigrations {
                     bindings: [.integer(3), .date(Date())]
                 )
             }
+            existingVersion = 3
         }
+
+        if existingVersion < 4 {
+            try db.transaction {
+                try applyV4(db)
+                try db.run(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.integer(4), .date(Date())]
+                )
+            }
+        }
+    }
+
+    private static func applyV4(_ db: SQLiteDatabase) throws {
+        try db.execute("ALTER TABLE workouts ADD COLUMN include_in_load INTEGER;")
     }
 
     private static func applyV3(_ db: SQLiteDatabase) throws {

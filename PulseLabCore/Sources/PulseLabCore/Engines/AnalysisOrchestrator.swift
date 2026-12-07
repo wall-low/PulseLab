@@ -102,8 +102,8 @@ public enum AnalysisOrchestrator {
     }
 
     public static func recomputePerformanceHistory(repository: PulseLabRepository, through endDay: Date? = Date()) throws {
-        let workouts = try repository.fetchWorkouts(limit: 5000)
-        let biometrics = try repository.fetchDailyBiometrics(limitDays: 730)
+        let workouts = try repository.fetchWorkouts(limit: 10_000)
+        let biometrics = try repository.fetchDailyBiometrics(limitDays: 2_000)
         let series = PerformanceEngine.computeDailyPerformanceSeries(
             workouts: workouts,
             biometrics: biometrics,

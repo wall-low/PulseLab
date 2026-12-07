@@ -14,6 +14,7 @@ public struct Workout: Identifiable, Codable, Equatable, Sendable {
     public var maxHeartRate: Double?
     public var activeEnergyKcal: Double?
     public var trimp: Double?
+    public var includeInTrainingLoad: Bool?
     public var rpe: Int?
     public var snowCondition: SnowCondition?
     public var temperatureCelsius: Double?
@@ -39,6 +40,7 @@ public struct Workout: Identifiable, Codable, Equatable, Sendable {
         maxHeartRate: Double? = nil,
         activeEnergyKcal: Double? = nil,
         trimp: Double? = nil,
+        includeInTrainingLoad: Bool? = nil,
         rpe: Int? = nil,
         snowCondition: SnowCondition? = nil,
         temperatureCelsius: Double? = nil,
@@ -63,6 +65,7 @@ public struct Workout: Identifiable, Codable, Equatable, Sendable {
         self.maxHeartRate = maxHeartRate
         self.activeEnergyKcal = activeEnergyKcal
         self.trimp = trimp
+        self.includeInTrainingLoad = includeInTrainingLoad
         self.rpe = rpe
         self.snowCondition = snowCondition
         self.temperatureCelsius = temperatureCelsius
@@ -73,5 +76,9 @@ public struct Workout: Identifiable, Codable, Equatable, Sendable {
         self.updatedAt = updatedAt
         self.userUpdatedAt = userUpdatedAt
         self.isDeleted = isDeleted
+    }
+
+    public var effectiveIncludeInTrainingLoad: Bool {
+        includeInTrainingLoad ?? sportType.countsTowardTrainingLoadByDefault
     }
 }

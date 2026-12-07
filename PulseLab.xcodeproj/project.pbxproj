@@ -25,6 +25,8 @@
 		81BDE5CC75DEE02674932A96 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAA59D424489A06B21F3FDC /* DashboardView.swift */; };
 		46792501FF0235CB2EB1E83B /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F810164C06B7E872D4EDCC /* HistoryView.swift */; };
 		C106E073B0E6524D05D1A610 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F810164C06B7E872D4EDCC /* HistoryView.swift */; };
+		CC72CB19DA7DAADCA95FCA16 /* LongTermProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98D968B3F111573308A2E22A /* LongTermProgressView.swift */; };
+		550768C14E528E28ABFB80CE /* LongTermProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98D968B3F111573308A2E22A /* LongTermProgressView.swift */; };
 		FB3A9727810F76603E3EA7E0 /* RecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */; };
 		EDF44C9E56A8B47E358EEDB3 /* RecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */; };
 		A97C9C54B9B8CB07E745FECE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C225EEA6DBE63852074099 /* RootView.swift */; };
@@ -90,6 +92,7 @@
 		38F61A9CC4A01E807ECFC16A /* MetricCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MetricCard.swift"; path = "PulseLabApp/Sources/Views/Components/MetricCard.swift"; sourceTree = SOURCE_ROOT; };
 		9CAA59D424489A06B21F3FDC /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DashboardView.swift"; path = "PulseLabApp/Sources/Views/DashboardView.swift"; sourceTree = SOURCE_ROOT; };
 		B6F810164C06B7E872D4EDCC /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoryView.swift"; path = "PulseLabApp/Sources/Views/HistoryView.swift"; sourceTree = SOURCE_ROOT; };
+		98D968B3F111573308A2E22A /* LongTermProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LongTermProgressView.swift"; path = "PulseLabApp/Sources/Views/LongTermProgressView.swift"; sourceTree = SOURCE_ROOT; };
 		CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecoveryView.swift"; path = "PulseLabApp/Sources/Views/RecoveryView.swift"; sourceTree = SOURCE_ROOT; };
 		22C225EEA6DBE63852074099 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootView.swift"; path = "PulseLabApp/Sources/Views/RootView.swift"; sourceTree = SOURCE_ROOT; };
 		DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsSyncView.swift"; path = "PulseLabApp/Sources/Views/SettingsSyncView.swift"; sourceTree = SOURCE_ROOT; };
@@ -155,6 +158,7 @@
 				38F61A9CC4A01E807ECFC16A /* MetricCard.swift */,
 				9CAA59D424489A06B21F3FDC /* DashboardView.swift */,
 				B6F810164C06B7E872D4EDCC /* HistoryView.swift */,
+				98D968B3F111573308A2E22A /* LongTermProgressView.swift */,
 				CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */,
 				22C225EEA6DBE63852074099 /* RootView.swift */,
 				DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */,
@@ -330,6 +334,7 @@
 				42A456E706B3406BC168385C /* MetricCard.swift in Sources */,
 				65C994C6F96152432800D53C /* DashboardView.swift in Sources */,
 				46792501FF0235CB2EB1E83B /* HistoryView.swift in Sources */,
+				CC72CB19DA7DAADCA95FCA16 /* LongTermProgressView.swift in Sources */,
 				FB3A9727810F76603E3EA7E0 /* RecoveryView.swift in Sources */,
 				A97C9C54B9B8CB07E745FECE /* RootView.swift in Sources */,
 				BC7C2991BD8A28A3BCFCC7D0 /* SettingsSyncView.swift in Sources */,
@@ -353,6 +358,7 @@
 				CA4E298C1E1D00DDC9634C47 /* MetricCard.swift in Sources */,
 				81BDE5CC75DEE02674932A96 /* DashboardView.swift in Sources */,
 				C106E073B0E6524D05D1A610 /* HistoryView.swift in Sources */,
+				550768C14E528E28ABFB80CE /* LongTermProgressView.swift in Sources */,
 				EDF44C9E56A8B47E358EEDB3 /* RecoveryView.swift in Sources */,
 				C0F20ED9F526EA99EDC72D1B /* RootView.swift in Sources */,
 				B17215C0E9499808A3FF21B5 /* SettingsSyncView.swift in Sources */,
@@ -415,14 +421,18 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = PulseLabApp/Config/PulseLabMobile.entitlements;
+				DEVELOPMENT_TEAM = NMULRYC669;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV и сон для расчёта спортивной аналитики.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PulseLab сохраняет записанные тренировки в Apple Health.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "PulseLab использует локальную сеть и Peer-to-Peer Wi-Fi для прямой синхронизации тренировок между iPhone и Mac.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselabTest.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -435,14 +445,18 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = PulseLabApp/Config/PulseLabMobile.entitlements;
+				DEVELOPMENT_TEAM = NMULRYC669;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV и сон для расчёта спортивной аналитики.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PulseLab сохраняет записанные тренировки в Apple Health.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "PulseLab использует локальную сеть и Peer-to-Peer Wi-Fi для прямой синхронизации тренировок между iPhone и Mac.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselabTest.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -489,13 +503,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = PulseLabWatch/Config/PulseLabWatch.entitlements;
+				DEVELOPMENT_TEAM = NMULRYC669;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabWatch/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "PulseLab Ski";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.pulselab.mobile;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.pulselabTest.mobile;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselabTest.mobile.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -510,13 +525,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = PulseLabWatch/Config/PulseLabWatch.entitlements;
+				DEVELOPMENT_TEAM = NMULRYC669;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabWatch/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "PulseLab Ski";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.pulselab.mobile;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.pulselabTest.mobile;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.pulselab.mobile.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pulselabTest.mobile.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;

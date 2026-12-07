@@ -3,6 +3,7 @@ import SwiftUI
 public enum SidebarTab: String, CaseIterable, Identifiable {
     case dashboard = "Обзор"
     case ski = "Лыжи"
+    case progress = "Прогресс"
     case swim = "Плавание"
     case recovery = "Восстановление"
     case load = "Нагрузка"
@@ -17,6 +18,7 @@ public enum SidebarTab: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: return "square.grid.2x2.fill"
         case .ski: return "figure.skiing.crosscountry"
+        case .progress: return "chart.line.uptrend.xyaxis"
         case .swim: return "figure.pool.swim"
         case .recovery: return "heart.circle.fill"
         case .load: return "chart.xyaxis.line"
@@ -31,6 +33,7 @@ public enum SidebarTab: String, CaseIterable, Identifiable {
 public struct RootView: View {
     @Bindable var store: PulseLabStore
     @State private var selectedTab: SidebarTab? = .dashboard
+    @Environment(\.scenePhase) private var scenePhase
 
     public var body: some View {
         Group {
@@ -43,12 +46,12 @@ public struct RootView: View {
                     .tabItem { Label("Лыжи", systemImage: "figure.skiing.crosscountry") }
                     .tag(SidebarTab.ski)
 
-                NavigationStack { DashboardView(store: store) }
-                    .tabItem { Label("Обзор", systemImage: "square.grid.2x2.fill") }
-                    .tag(SidebarTab.dashboard)
+                NavigationStack { LongTermProgressView(store: store) }
+                    .tabItem { Label("Прогресс", systemImage: "chart.line.uptrend.xyaxis") }
+                    .tag(SidebarTab.progress)
 
                 NavigationStack { TrainingLoadView(store: store) }
-                    .tabItem { Label("Нагрузка", systemImage: "chart.xyaxis.line") }
+                    .tabItem { Label("Нагрузка", systemImage: "flame.fill") }
                     .tag(SidebarTab.load)
 
                 NavigationStack { HistoryView(store: store) }
@@ -56,7 +59,7 @@ public struct RootView: View {
                     .tag(SidebarTab.history)
 
                 NavigationStack { SettingsSyncView(store: store) }
-                    .tabItem { Label("Синхр.", systemImage: "gearshape.fill") }
+                    .tabItem { Label("Настройки", systemImage: "gearshape.fill") }
                     .tag(SidebarTab.settings)
             }
             #else
@@ -74,6 +77,16 @@ public struct RootView: View {
             }
             #endif
         }
+        #if os(iOS)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                Task { await store.autoSyncHealthKitIfConnected() }
+            }
+        }
+        .task {
+            await store.autoSyncHealthKitIfConnected()
+        }
+        #endif
         .overlay(alignment: .bottom) {
             if let message = store.statusMessage {
                 Text(message)
@@ -101,6 +114,7 @@ public struct RootView: View {
         switch tab {
         case .dashboard: DashboardView(store: store)
         case .ski: SkiAnalyticsView(store: store)
+        case .progress: LongTermProgressView(store: store)
         case .swim: SwimAnalyticsView(store: store)
         case .recovery: RecoveryView(store: store)
         case .load: TrainingLoadView(store: store)

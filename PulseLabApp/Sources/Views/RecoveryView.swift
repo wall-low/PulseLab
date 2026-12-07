@@ -13,16 +13,18 @@ public struct RecoveryView: View {
             VStack(spacing: 20) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 14)], spacing: 14) {
                     MetricCard(
-                        title: "Recovery Score",
+                        title: "Восстановление",
                         value: latestPerf?.recoveryScore.map { String(format: "%.0f / 100", $0) } ?? "–",
-                        subtitle: "Тренировочный индекс (не мед.)",
+                        subtitle: "Оценка по твоей 30-дн. норме",
+                        helpText: "Считается по отклонению ночной вариабельности пульса, пульса покоя, сна и нагрузки от твоей 30-дневной базы (не медицинский показатель).",
                         systemImage: "battery.100percent",
                         tint: .green
                     )
                     MetricCard(
-                        title: "HRV (SDNN)",
+                        title: "Вариабельность",
                         value: latestBio?.hrvSDNNMs.map { String(format: "%.0f мс", $0) } ?? "–",
-                        subtitle: "База 30 дн.",
+                        subtitle: "Ночная медиана (HRV)",
+                        helpText: "Вариабельность пульса (HRV SDNN) по ночным/утренним замерам. Чем выше твоей обычной нормы, тем лучше восстановление.",
                         systemImage: "waveform.path.ecg",
                         tint: .purple
                     )
@@ -30,6 +32,7 @@ public struct RecoveryView: View {
                         title: "Пульс покоя",
                         value: latestBio?.restingHeartRateBpm.map { String(format: "%.0f уд/мин", $0) } ?? "–",
                         subtitle: "Ниже нормы = лучше",
+                        helpText: "Средний пульс в состоянии покоя. Заметный рост на 4–6 уд/мин выше твоей нормы часто сигнализирует об усталости или простуде.",
                         systemImage: "heart.fill",
                         tint: .red
                     )
@@ -37,6 +40,7 @@ public struct RecoveryView: View {
                         title: "Сон",
                         value: latestBio?.sleepTotalMinutes.map { String(format: "%.1f ч", $0 / 60.0) } ?? "–",
                         subtitle: latestBio?.vo2Max.map { String(format: "VO2 Max: %.1f", $0) },
+                        helpText: "Общая длительность сна за ночь (перекрывающиеся записи Apple Watch и iPhone объединяются без удвоения).",
                         systemImage: "bed.double.fill",
                         tint: .indigo
                     )

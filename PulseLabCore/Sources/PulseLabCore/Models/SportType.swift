@@ -6,6 +6,7 @@ public enum SportType: String, Codable, CaseIterable, Sendable {
     case swimPool = "swim_pool"
     case swimOpenWater = "swim_open_water"
     case running = "running"
+    case walking = "walking"
     case strength = "strength"
     case cycling = "cycling"
     case other = "other"
@@ -17,10 +18,17 @@ public enum SportType: String, Codable, CaseIterable, Sendable {
         case .swimPool: return "Плавание (бассейн)"
         case .swimOpenWater: return "Плавание (открытая вода)"
         case .running: return "Бег"
+        case .walking: return "Ходьба"
         case .strength: return "Силовая"
         case .cycling: return "Велосипед"
         case .other: return "Другое"
         }
+    }
+
+    /// По умолчанию обычная ходьба не учитывается в тренировочной нагрузке (ATL/CTL/TSB),
+    /// чтобы повседневные прогулки не завышали усталость. Можно включить вручную на карточке тренировки.
+    public var countsTowardTrainingLoadByDefault: Bool {
+        self != .walking
     }
 
     public var isSki: Bool {

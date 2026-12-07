@@ -8,18 +8,91 @@ public struct SettingsSyncView: View {
         ScrollView {
             VStack(spacing: 20) {
                 #if os(iOS)
-                SectionCard(title: "Apple Health (HealthKit)", subtitle: "Импорт тренировок с Apple Watch, GPS-маршрутов, пульса, плавания, HRV и сна") {
-                    Button {
-                        Task { await store.importFromHealthKit(daysBack: 90) }
-                    } label: {
-                        HStack {
-                            Image(systemName: "heart.text.square.fill")
-                            Text(store.isBusy ? "Импорт..." : "Импортировать за 90 дней")
+                SectionCard(
+                    title: "Apple Здоровье (автосинхронизация)",
+                    subtitle: "Новые тренировки, GPS-маршруты, пульс, сон и HRV подтягиваются автоматически при открытии PulseLab и потянув экран вниз"
+                ) {
+                    if store.isHealthKitConnected {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Автосинхронизация включена")
+                                    .font(.subheadline.weight(.semibold))
+                                if let date = store.lastHealthKitSyncDate {
+                                    Text("Последнее обновление: \(date.formatted(date: .abbreviated, time: .shortened))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
                         }
-                        .frame(maxWidth: .infinity)
+
+                        HStack(spacing: 10) {
+                            Button {
+                                Task { await store.autoSyncHealthKitIfConnected(showToastIfEmpty: true) }
+                            } label: {
+                                Label("Обновить сейчас", systemImage: "arrow.triangle.2.circlepath")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(store.isBusy)
+
+                            Button {
+                                Task { await store.importFromHealthKit(daysBack: 90) }
+                            } label: {
+                                Text("Переимпорт 90 дн.")
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(store.isBusy)
+                        }
+                    } else {
+                        Button {
+                            Task { await store.connectAppleHealth() }
+                        } label: {
+                            HStack {
+                                Image(systemName: "heart.text.square.fill")
+                                Text(store.isBusy ? "Подключение..." : "Подключить Apple Здоровье")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(store.isBusy)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(store.isBusy)
+                }
+
+                SectionCard(
+                    title: "Загрузить историю за годы",
+                    subtitle: "Один раз прогоняет сводки тренировок и биометрию порциями по 6 месяцев (без тормозов) для вкладки «Прогресс». GPS загрузится по нажатию в нужной тренировке."
+                ) {
+                    if let progress = store.historyImportProgress {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ProgressView(value: progress)
+                            Text(store.historyImportLabel ?? "Загрузка истории...")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        HStack(spacing: 10) {
+                            Button("1 год") {
+                                Task { await store.importMultiYearHistory(years: 1) }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(store.isBusy)
+
+                            Button("3 года") {
+                                Task { await store.importMultiYearHistory(years: 3) }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(store.isBusy)
+
+                            Button("5 лет") {
+                                Task { await store.importMultiYearHistory(years: 5) }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(store.isBusy)
+                        }
+                    }
                 }
                 #endif
 
@@ -58,7 +131,22 @@ public struct SettingsSyncView: View {
                     }
                 }
 
-                SectionCard(title: "Профиль атлета", subtitle: "Используется для TRIMP и пульсовых зон") {
+                SectionCard(title: "Профиль пульса", subtitle: "От точного HRmax и пульса покоя напрямую зависит расчёт баллов нагрузки") {
+                    if let suggested = store.suggestedRestingHeartRate {
+                        HStack {
+                            Text(String(format: "В Apple Здоровье твой пульс покоя ~%.0f уд/мин", suggested))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Подставить") {
+                                store.profile.restingHeartRate = suggested.rounded()
+                                store.saveProfile()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                         GridRow {
                             Text("Макс. пульс (HRmax)")
@@ -68,7 +156,7 @@ public struct SettingsSyncView: View {
                         }
                         GridRow {
                             Text("Пульс покоя (HRrest)")
-                            TextField("50", value: $store.profile.restingHeartRate, format: .number)
+                            TextField("52", value: $store.profile.restingHeartRate, format: .number)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 90)
                         }

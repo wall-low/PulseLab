@@ -15,6 +15,11 @@ public final class PulseLabStore {
     public private(set) var syncManager: PeerSyncManager!
     #if os(iOS)
     private var watchReceiver: WatchConnectivityReceiver?
+    private var healthSyncCoordinator: HealthKitSyncCoordinator?
+    public var isHealthKitConnected: Bool = false
+    public var lastHealthKitSyncDate: Date?
+    public var historyImportProgress: Double?
+    public var historyImportLabel: String?
     #endif
 
     public var workouts: [Workout] = []
@@ -77,11 +82,17 @@ public final class PulseLabStore {
         #if os(macOS)
         try? DemoDataSeeder.seedIfEmpty(repository: repository)
         #elseif os(iOS)
+        let coordinator = HealthKitSyncCoordinator(repository: repository)
+        self.healthSyncCoordinator = coordinator
+        self.isHealthKitConnected = (try? repository.fetchStateValue(Bool.self, forKey: "hk_user_authorized_v1")) ?? false
+        self.lastHealthKitSyncDate = try? repository.fetchStateValue(Date.self, forKey: "hk_last_sync_date_v1")
+
         let receiver = WatchConnectivityReceiver(repository: repository)
         receiver.onWorkoutMetadataReceived = { [weak self] in
             Task { @MainActor in
                 self?.reloadAll()
-                self?.statusMessage = "Получены данные техники с Apple Watch"
+                self?.statusMessage = "Получены данные с Apple Watch – обновляю Apple Health..."
+                await self?.autoSyncHealthKitIfConnected()
             }
         }
         receiver.onError = { [weak self] msg in
@@ -90,6 +101,16 @@ public final class PulseLabStore {
             }
         }
         self.watchReceiver = receiver
+
+        if self.isHealthKitConnected {
+            Task {
+                await coordinator.startObservers { [weak self] in
+                    Task { @MainActor in
+                        await self?.autoSyncHealthKitIfConnected()
+                    }
+                }
+            }
+        }
         #endif
 
         reloadAll()
@@ -97,9 +118,9 @@ public final class PulseLabStore {
     }
 
     public func reloadAll() {
-        workouts = (try? repository.fetchWorkouts(limit: 500)) ?? []
-        dailyPerformance = ((try? repository.fetchDailyPerformance(limitDays: 120)) ?? []).reversed()
-        dailyBiometrics = ((try? repository.fetchDailyBiometrics(limitDays: 120)) ?? []).reversed()
+        workouts = (try? repository.fetchWorkouts(limit: 5_000)) ?? []
+        dailyPerformance = ((try? repository.fetchDailyPerformance(limitDays: 1_825)) ?? []).reversed()
+        dailyBiometrics = ((try? repository.fetchDailyBiometrics(limitDays: 1_825)) ?? []).reversed()
         profile = (try? repository.fetchAthleteProfile()) ?? AthleteProfile()
         weatherByWorkoutID = (try? repository.fetchAllWorkoutWeather()) ?? [:]
     }
@@ -182,6 +203,13 @@ public final class PulseLabStore {
         }
     }
 
+    public var suggestedRestingHeartRate: Double? {
+        let recent = dailyBiometrics.suffix(14).compactMap(\.restingHeartRateBpm).sorted()
+        guard recent.count >= 3 else { return nil }
+        let mid = recent.count / 2
+        return recent.count % 2 == 0 ? (recent[mid - 1] + recent[mid]) / 2.0 : recent[mid]
+    }
+
     public func updateWorkoutMetadata(_ workout: Workout) {
         var copy = workout
         let now = Date()
@@ -189,6 +217,7 @@ public final class PulseLabStore {
         copy.userUpdatedAt = now
         do {
             try repository.upsertWorkout(copy)
+            try AnalysisOrchestrator.recomputePerformanceHistory(repository: repository, through: Date())
             reloadAll()
         } catch {
             statusMessage = "Ошибка сохранения: \(error.localizedDescription)"
@@ -290,23 +319,120 @@ public final class PulseLabStore {
     }
 
     #if os(iOS)
-    public func importFromHealthKit(daysBack: Int = 90) async {
+    /// Первичное подключение Apple Health (запрашивает доступ один раз, включает авто-синк и observer).
+    public func connectAppleHealth() async {
+        guard let coordinator = healthSyncCoordinator else { return }
         isBusy = true
-        statusMessage = "Запрос доступа к Apple Health..."
+        statusMessage = "Запрос доступа к Apple Здоровью..."
         defer { isBusy = false }
         do {
-            let importer = HealthKitImporter(repository: repository)
-            try await importer.requestAuthorization()
-            statusMessage = "Импорт тренировок и биометрии..."
-            let report = try await importer.importRecentData(daysBack: daysBack)
+            try await coordinator.requestAuthorization()
+            isHealthKitConnected = true
+            await coordinator.startObservers { [weak self] in
+                Task { @MainActor in
+                    await self?.autoSyncHealthKitIfConnected()
+                }
+            }
+            statusMessage = "Синхронизация с Apple Здоровьем..."
+            if let report = try await coordinator.syncIncremental() {
+                let now = Date()
+                lastHealthKitSyncDate = now
+                try? repository.saveStateValue(now, forKey: "hk_last_sync_date_v1")
+                reloadAll()
+                statusMessage = "Apple Здоровье подключено (тренировок: \(report.importedWorkouts))"
+            }
+        } catch {
+            statusMessage = "HealthKit: \(error.localizedDescription)"
+        }
+    }
+
+    /// Тихая автоматическая инкрементальная синхронизация при открытии приложения, pull-to-refresh или сигнале от Watch.
+    public func autoSyncHealthKitIfConnected(showToastIfEmpty: Bool = false) async {
+        guard isHealthKitConnected, let coordinator = healthSyncCoordinator else { return }
+        do {
+            guard let report = try await coordinator.syncIncremental() else { return }
+            let now = Date()
+            lastHealthKitSyncDate = now
+            try? repository.saveStateValue(now, forKey: "hk_last_sync_date_v1")
+            let changes = report.importedWorkouts + report.deletedWorkouts + report.backfilledRoutes
+            reloadAll()
+            if changes > 0 {
+                statusMessage = "Обновлено из Apple Здоровья (+\(report.importedWorkouts) трен.)"
+            } else if showToastIfEmpty {
+                statusMessage = "Все тренировки уже актуальны"
+            }
+        } catch {
+            if showToastIfEmpty {
+                statusMessage = "HealthKit: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    public func importFromHealthKit(daysBack: Int = 90) async {
+        guard let coordinator = healthSyncCoordinator else { return }
+        isBusy = true
+        statusMessage = "Полный переимпорт за \(daysBack) дней..."
+        defer { isBusy = false }
+        do {
+            if !isHealthKitConnected {
+                try await coordinator.requestAuthorization()
+                isHealthKitConnected = true
+            }
+            let report = try await coordinator.fullImport(daysBack: daysBack)
+            let now = Date()
+            lastHealthKitSyncDate = now
+            try? repository.saveStateValue(now, forKey: "hk_last_sync_date_v1")
             reloadAll()
             if report.warnings.isEmpty {
-                statusMessage = "Импортировано тренировок: \(report.importedWorkouts)"
+                statusMessage = "Переимпортировано тренировок: \(report.importedWorkouts)"
             } else {
                 statusMessage = "Импортировано: \(report.importedWorkouts) (предупреждений: \(report.warnings.count))"
             }
         } catch {
             statusMessage = "HealthKit: \(error.localizedDescription)"
+        }
+    }
+
+    /// Фаза 1: быстрый импорт истории за 1 / 3 / 5 лет порциями по 6 месяцев с прогресс-баром.
+    public func importMultiYearHistory(years: Int) async {
+        guard let coordinator = healthSyncCoordinator else { return }
+        isBusy = true
+        historyImportProgress = 0.02
+        historyImportLabel = "Подготовка..."
+        defer {
+            isBusy = false
+            historyImportProgress = nil
+            historyImportLabel = nil
+        }
+        do {
+            if !isHealthKitConnected {
+                try await coordinator.requestAuthorization()
+                isHealthKitConnected = true
+            }
+            let count = try await coordinator.importHistoricalArchive(yearsBack: years) { [weak self] progress, label in
+                Task { @MainActor in
+                    self?.historyImportProgress = progress
+                    self?.historyImportLabel = label
+                }
+            }
+            reloadAll()
+            statusMessage = "История за \(years) г. загружена (\(count) трен.)"
+        } catch {
+            statusMessage = "Ошибка загрузки истории: \(error.localizedDescription)"
+        }
+    }
+
+    /// Фаза 2: ленивая загрузка GPS и детального пульса для выбранной старой тренировки.
+    public func loadDetailedTrackFromHealthKit(workoutID: UUID) async {
+        guard let coordinator = healthSyncCoordinator else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let loaded = try await coordinator.loadDetailedTrack(workoutID: workoutID)
+            reloadAll()
+            statusMessage = loaded ? "GPS и пульс загружены и проанализированы" : "Тренировка не найдена в Apple Здоровье"
+        } catch {
+            statusMessage = "Ошибка загрузки GPS: \(error.localizedDescription)"
         }
     }
     #endif

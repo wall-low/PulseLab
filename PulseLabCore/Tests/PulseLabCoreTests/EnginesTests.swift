@@ -158,4 +158,42 @@ struct EnginesTests {
         #expect(heavy.glideScore <= 40)
         #expect(heavy.headline.contains("Тяжёлая погода"))
     }
+
+    @Test("Walking is excluded from daily training load by default unless explicitly opted in")
+    func walkingExcludedFromTrainingLoad() {
+        let day = Date(timeIntervalSince1970: 1_736_000_000)
+        let casualWalk = Workout(sportType: .walking, startDate: day, endDate: day.addingTimeInterval(3600), durationSec: 3600, trimp: 40)
+        let optedInWalk = Workout(sportType: .walking, startDate: day, endDate: day.addingTimeInterval(3600), durationSec: 3600, trimp: 40, includeInTrainingLoad: true)
+        let run = Workout(sportType: .running, startDate: day, endDate: day.addingTimeInterval(1800), durationSec: 1800, trimp: 60)
+
+        let seriesDefault = PerformanceEngine.computeDailyPerformanceSeries(workouts: [casualWalk, run], biometrics: [])
+        #expect(seriesDefault.first?.dailyTrimp == 60)
+
+        let seriesOptIn = PerformanceEngine.computeDailyPerformanceSeries(workouts: [optedInWalk, run], biometrics: [])
+        #expect(seriesOptIn.first?.dailyTrimp == 100)
+    }
+
+    @Test("LongTermProgressEngine detects aerobic improvement over months")
+    func longTermProgressReport() throws {
+        let cal = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_767_225_600) // 2026-01-01
+        let early1 = cal.date(byAdding: .month, value: -4, to: now)!
+        let early2 = cal.date(byAdding: .month, value: -3, to: now)!
+        let recent1 = cal.date(byAdding: .month, value: -1, to: now)!
+        let recent2 = now
+
+        // Раньше: 10 км за 3600 с при пульсе 160; сейчас: 10 км за 3100 с при пульсе 155 -> явный рост эффективности!
+        let workouts = [
+            Workout(sportType: .running, startDate: early1, endDate: early1.addingTimeInterval(3600), durationSec: 3600, distanceMeters: 10_000, avgHeartRate: 160),
+            Workout(sportType: .running, startDate: early2, endDate: early2.addingTimeInterval(3550), durationSec: 3550, distanceMeters: 10_000, avgHeartRate: 160),
+            Workout(sportType: .running, startDate: recent1, endDate: recent1.addingTimeInterval(3150), durationSec: 3150, distanceMeters: 10_000, avgHeartRate: 155),
+            Workout(sportType: .running, startDate: recent2, endDate: recent2.addingTimeInterval(3100), durationSec: 3100, distanceMeters: 10_000, avgHeartRate: 155)
+        ]
+
+        let report = LongTermProgressEngine.buildReport(workouts: workouts, biometrics: [], sport: .running, horizon: .oneYear, now: now, calendar: cal)
+        #expect(report.totalWorkouts == 4)
+        #expect(report.monthlyPoints.count == 4)
+        #expect((report.efficiencyChangePercent ?? 0) > 10.0)
+        #expect(report.insights.contains { $0.isPositive == true })
+    }
 }

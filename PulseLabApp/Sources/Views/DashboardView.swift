@@ -10,7 +10,7 @@ public struct DashboardView: View {
     private var recent7DaysDistanceKm: Double {
         let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? .distantPast
         return store.workouts
-            .filter { $0.startDate >= cutoff }
+            .filter { $0.startDate >= cutoff && $0.effectiveIncludeInTrainingLoad }
             .compactMap(\.distanceMeters)
             .reduce(0, +) / 1000.0
     }
@@ -24,27 +24,31 @@ public struct DashboardView: View {
                         title: "Восстановление",
                         value: latestPerf?.recoveryScore.map { String(format: "%.0f / 100", $0) } ?? "–",
                         subtitle: latestPerf?.readinessScore.map { String(format: "Готовность: %.0f", $0) },
+                        helpText: "Оценка восстановления по твоей 30-дневной норме сна, пульса покоя и вариабельности пульса (не медицинский показатель).",
                         systemImage: "heart.circle.fill",
                         tint: .green
                     )
                     MetricCard(
-                        title: "Форма (CTL)",
+                        title: "База (6 недель)",
                         value: latestPerf.map { String(format: "%.1f", $0.ctl) } ?? "–",
-                        subtitle: latestPerf.map { String(format: "Свежесть TSB: %+.1f", $0.tsb) },
+                        subtitle: latestPerf.map { String(format: "Баланс: %+.1f (CTL/TSB)", $0.tsb) },
+                        helpText: "Привычная нагрузка за 6 недель (CTL) и текущий баланс относительно прошлой недели (TSB). Ходьба не накручивает нагрузку.",
                         systemImage: "chart.line.uptrend.xyaxis",
                         tint: .blue
                     )
                     MetricCard(
-                        title: "HRV (SDNN)",
+                        title: "Вариабельность",
                         value: latestBio?.hrvSDNNMs.map { String(format: "%.0f мс", $0) } ?? "–",
                         subtitle: latestBio?.restingHeartRateBpm.map { String(format: "Пульс покоя: %.0f", $0) },
+                        helpText: "Вариабельность пульса (HRV SDNN, ночная медиана). Чем выше относительно твоей обычной нормы, тем лучше восстановление.",
                         systemImage: "waveform.path.ecg",
                         tint: .purple
                     )
                     MetricCard(
                         title: "Объём за 7 дн.",
                         value: String(format: "%.1f км", recent7DaysDistanceKm),
-                        subtitle: "\(store.workouts.count) тренировок в базе",
+                        subtitle: "\(store.workouts.count) записей в базе",
+                        helpText: "Суммарная дистанция тренировок за последние 7 дней (без повседневной ходьбы).",
                         systemImage: "figure.skiing.crosscountry",
                         tint: .cyan
                     )
@@ -103,6 +107,11 @@ public struct DashboardView: View {
             }
             .padding(20)
         }
+        #if os(iOS)
+        .refreshable {
+            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: true)
+        }
+        #endif
         .navigationTitle("PulseLab")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

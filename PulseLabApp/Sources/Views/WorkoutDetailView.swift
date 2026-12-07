@@ -44,13 +44,45 @@ public struct WorkoutDetailView: View {
                         tint: .red
                     )
                     MetricCard(
-                        title: "Нагрузка TRIMP",
-                        value: workout.trimp.map { String(format: "%.0f", $0) } ?? "–",
-                        subtitle: workout.sourceApp,
+                        title: "Баллы нагрузки",
+                        value: workout.effectiveIncludeInTrainingLoad
+                            ? (workout.trimp.map { String(format: "%.0f", $0) } ?? "–")
+                            : "Не учтена",
+                        subtitle: workout.effectiveIncludeInTrainingLoad ? "TRIMP • \(workout.sourceApp)" : "Ходьба исключена из нагрузки",
+                        helpText: "Баллы нагрузки (TRIMP) по времени и пульсу. Обычная ходьба по умолчанию не идёт в усталость, но ниже её можно включить вручную.",
                         systemImage: "flame.fill",
-                        tint: .orange
+                        tint: workout.effectiveIncludeInTrainingLoad ? .orange : .gray
                     )
                 }
+
+                // Переключатель учёта в нагрузке (особенно полезно для ходьбы / прогулок)
+                SectionCard(title: "Учёт в тренировочной нагрузке", subtitle: "Обычные прогулки и ходьба по умолчанию не влияют на усталость и баланс") {
+                    Toggle("Учитывать эту тренировку в нагрузке", isOn: Binding(
+                        get: { workout.effectiveIncludeInTrainingLoad },
+                        set: { newVal in
+                            workout.includeInTrainingLoad = newVal
+                            store.updateWorkoutMetadata(workout)
+                        }
+                    ))
+                }
+
+                #if os(iOS)
+                if (track?.gpsPoints.isEmpty ?? true) && (workout.sportType.isSki || workout.sportType == .running || workout.sportType == .cycling) {
+                    SectionCard(
+                        title: "Детальный GPS и пульс",
+                        subtitle: "Для архивных тренировок маршрут загружается по нажатию, чтобы не тормозить импорт за годы"
+                    ) {
+                        Button {
+                            Task { await store.loadDetailedTrackFromHealthKit(workoutID: workout.id) }
+                        } label: {
+                            Label(store.isBusy ? "Загрузка..." : "Загрузить GPS и пульс из Apple Здоровья", systemImage: "map.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(store.isBusy)
+                    }
+                }
+                #endif
 
                 // Лыжный разбор
                 if let ski = skiMetrics {

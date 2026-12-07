@@ -93,9 +93,10 @@ public struct SkiAnalyticsView: View {
                         tint: .teal
                     )
                     MetricCard(
-                        title: "Последний SEI",
+                        title: "Скорость на пульс",
                         value: latestSEI.map { String(format: "%.2f", $0) } ?? "–",
-                        subtitle: "м/мин на 1 удар пульса",
+                        subtitle: "Индекс эффективности (SEI)",
+                        helpText: "Скорость на лыжах с поправкой на подъёмы, делённая на средний пульс (SEI). Выше – ты едешь быстрее при том же пульсе. Сравнивай в схожую погоду.",
                         systemImage: "gauge.with.dots.needle.67percent",
                         tint: .blue
                     )
@@ -181,6 +182,11 @@ public struct SkiAnalyticsView: View {
             }
             .padding(20)
         }
+        #if os(iOS)
+        .refreshable {
+            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: true)
+        }
+        #endif
         .navigationTitle("Лыжи – Ski Engine")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

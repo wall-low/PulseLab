@@ -167,6 +167,11 @@ public enum SkiWeatherEngine {
                 avgSEI: avgSEI,
                 avgGlideScore: avgGlide
             )
-        }.sorted { ($0.avgSEI ?? $0.avgSpeedKmh) > ($1.avgSEI ?? $1.avgSpeedKmh) }
+        }.sorted { lhs, rhs in
+            if let lSEI = lhs.avgSEI, let rSEI = rhs.avgSEI {
+                return lSEI > rSEI
+            }
+            return lhs.avgSpeedKmh > rhs.avgSpeedKmh
+        }
     }
 }

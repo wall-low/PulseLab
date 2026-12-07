@@ -120,6 +120,28 @@ public final class PulseLabRepository: Sendable {
         return rows.first.flatMap(mapWorkout)
     }
 
+    /// Удаляет все демо-тренировки ("PulseLab Demo"), чтобы они не смешивались с реальными данными с iPhone.
+    @discardableResult
+    public func purgeDemoWorkouts() throws -> Int {
+        try db.transaction {
+            let deleted = try db.run("DELETE FROM workouts WHERE source_app = 'PulseLab Demo';")
+            if deleted > 0 {
+                try db.run("DELETE FROM daily_performance;")
+            }
+            return deleted
+        }
+    }
+
+    /// Полная очистка локальной базы (для чистого импорта на Mac).
+    public func clearAllData() throws {
+        try db.transaction {
+            try db.run("DELETE FROM workouts;")
+            try db.run("DELETE FROM watch_workout_annotations;")
+            try db.run("DELETE FROM daily_biometrics;")
+            try db.run("DELETE FROM daily_performance;")
+        }
+    }
+
     public func fetchWorkouts(
         sport: SportType? = nil,
         from: Date? = nil,

@@ -201,8 +201,9 @@ public final class SkiWorkoutManager: NSObject {
     }
 
     public var heartRateZone: Int {
-        let ratio = heartRateBpm / 190.0
-        switch ratio {
+        // Зоны по резерву пульса (метод Карвонена, HRmax 198 / HRrest 59)
+        let hrr = (heartRateBpm - 59.0) / (198.0 - 59.0)
+        switch hrr {
         case ..<0.60: return 1
         case 0.60..<0.70: return 2
         case 0.70..<0.80: return 3

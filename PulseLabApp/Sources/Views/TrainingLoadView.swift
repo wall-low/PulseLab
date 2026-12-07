@@ -7,95 +7,102 @@ public struct TrainingLoadView: View {
 
     private var latest: DailyPerformance? { store.dailyPerformance.last }
 
-    private var loadAssessment: (title: String, detail: String, color: Color) {
-        guard let latest else {
-            return ("Нет данных", "Загрузи тренировки из Apple Здоровья, чтобы увидеть нагрузку.", .secondary)
-        }
-        let historyDays = store.dailyPerformance.count
-        if historyDays < 14 || latest.ctl < 10 {
-            return (
-                "База ещё накапливается",
-                "Для точного сравнения нужна история минимум 2–3 недели регулярных тренировок. Обычная ходьба в расчёт не входит.",
-                .blue
-            )
+    private var recentWalking7d: (km: Double, hours: Double, count: Int) {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? .distantPast
+        let walks = store.workouts.filter { $0.sportType == .walking && $0.startDate >= cutoff }
+        let km = walks.compactMap(\.distanceMeters).reduce(0, +) / 1000.0
+        let hrs = walks.reduce(0.0) { $0 + $1.durationSec } / 3600.0
+        return (km, hrs, walks.count)
+    }
+
+    private var loadBadge: (title: String, color: Color) {
+        guard let latest else { return ("Нет данных", .secondary) }
+        if store.dailyPerformance.count < 14 || latest.ctl < 10 {
+            return ("База накапливается", .blue)
         }
         let ratio = latest.atl / max(1.0, latest.ctl)
-        if ratio > 1.45 {
-            return (
-                "Нагрузка заметно выше привычной",
-                "За последнюю неделю объём и интенсивность сильно выросли относительно твоей 6-недельной базы – проверь самочувствие и сон.",
-                .orange
-            )
-        }
-        if ratio >= 1.15 {
-            return (
-                "Продуктивная нагрузка",
-                "Недельная нагрузка чуть выше обычной базы – хороший рабочий блок для роста выносливости.",
-                .blue
-            )
-        }
-        if ratio >= 0.85 {
-            return (
-                "Комфортный баланс",
-                "Нагрузка за неделю совпадает с твоей привычной базой. Подходит для стабильных тренировок.",
-                .green
-            )
-        }
-        return (
-            "Восстановление / подводка",
-            "Нагрузка за неделю ниже привычной базы – организм восстанавливается и набирает свежесть.",
-            .teal
-        )
+        if ratio > 1.45 { return ("Нагрузка выше привычной", .orange) }
+        if ratio >= 1.15 { return ("Продуктивный блок", .blue) }
+        if ratio >= 0.85 { return ("Оптимальный баланс", .green) }
+        return ("Восстановление", .teal)
     }
 
     public var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                // Понятная карточка статуса
-                let status = loadAssessment
-                SectionCard(title: status.title, subtitle: "Ходьба по умолчанию не учитывается в нагрузке") {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "figure.run.circle.fill")
-                            .font(.title)
-                            .foregroundStyle(status.color)
-                        Text(status.detail)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+            VStack(spacing: 16) {
+                // Компактный визуальный индикатор баланса нагрузки (без стен текста)
+                let badge = loadBadge
+                SectionCard(title: "Баланс нагрузки", subtitle: nil) {
+                    HStack {
+                        Label(badge.title, systemImage: "bolt.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(badge.color)
+                        Spacer()
+                        if let tsb = latest?.tsb {
+                            Text(String(format: "%+.1f", tsb))
+                                .font(.title3.weight(.bold))
+                                .monospacedDigit()
+                                .foregroundStyle(badge.color)
+                        }
                     }
+
+                    // Визуальная шкала баланса от -30 до +20 вокруг нуля
+                    TSBGaugeBar(tsb: latest?.tsb ?? 0)
                 }
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 14)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                     MetricCard(
-                        title: "База (6 недель)",
+                        title: "База (6 нед.)",
                         value: latest.map { String(format: "%.1f", $0.ctl) } ?? "–",
-                        subtitle: "Долгосрочная нагрузка (CTL)",
+                        subtitle: "CTL",
                         helpText: "Средняя ежедневная нагрузка за последние 6 недель (CTL). Показывает, к какому объёму организм уже привык.",
                         systemImage: "figure.strengthtraining.traditional",
                         tint: .blue
                     )
                     MetricCard(
-                        title: "Нагрузка (7 дней)",
+                        title: "Неделя (7 дн.)",
                         value: latest.map { String(format: "%.1f", $0.atl) } ?? "–",
-                        subtitle: "Недавние тренировки (ATL)",
-                        helpText: "Средняя нагрузка за последнюю неделю (ATL). Быстро растёт после тяжёлых пробежек или лыж.",
+                        subtitle: "ATL",
+                        helpText: "Средняя нагрузка за последние 7 дней (ATL).",
                         systemImage: "flame.fill",
                         tint: .orange
                     )
-                    MetricCard(
-                        title: "Баланс нагрузки",
-                        value: latest.map { String(format: "%+.1f", $0.tsb) } ?? "–",
-                        subtitle: "База минус неделя (TSB)",
-                        helpText: "Разница между 6-недельной базой и прошлой неделей (TSB). Ниже нуля – нагрузка выше привычной, выше нуля – ты свежий.",
-                        systemImage: "scale.3d",
-                        tint: status.color
-                    )
+                }
+
+                // Отдельная компактная карточка для повседневной ходьбы (не влияет на ATL/CTL)
+                let walk = recentWalking7d
+                if walk.count > 0 {
+                    HStack(spacing: 12) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.gray.opacity(0.15))
+                                .frame(width: 38, height: 38)
+                            Image(systemName: "figure.walk")
+                                .foregroundStyle(.secondary)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Повседневная ходьба (7 дн.)")
+                                .font(.subheadline.weight(.semibold))
+                            Text("Отдельно от спортивной нагрузки")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(String(format: "%.1f км", walk.km))
+                                .font(.subheadline.weight(.bold))
+                                .monospacedDigit()
+                            Text(String(format: "%.1f ч • %d раз", walk.hours, walk.count))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(14)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
 
                 if !store.dailyPerformance.isEmpty {
-                    SectionCard(
-                        title: "Баллы нагрузки по дням (30 дн.)",
-                        subtitle: "Считаются по времени и пульсу тренировок (TRIMP). Ходьба исключена по умолчанию"
-                    ) {
+                    SectionCard(title: "Нагрузка по дням (30 дн.)", subtitle: "Баллы TRIMP") {
                         Chart(store.dailyPerformance.suffix(30)) { day in
                             BarMark(
                                 x: .value("Дата", day.dateKey),
@@ -105,36 +112,35 @@ public struct TrainingLoadView: View {
                             .cornerRadius(4)
                         }
                         .chartXAxis(.hidden)
-                        .frame(height: 190)
+                        .frame(height: 170)
                     }
 
-                    SectionCard(
-                        title: "Баланс нагрузки (30 дн.)",
-                        subtitle: "Выше 0 – свежесть, ниже 0 – активный тренировочный блок"
-                    ) {
+                    SectionCard(title: "База и неделя (30 дн.)", subtitle: "Синяя – 6 нед., оранжевая – 7 дн.") {
                         Chart(store.dailyPerformance.suffix(30)) { day in
-                            AreaMark(
+                            LineMark(
                                 x: .value("Дата", day.dateKey),
-                                y: .value("Баланс", day.tsb)
+                                y: .value("CTL", day.ctl),
+                                series: .value("Серия", "База")
                             )
-                            .foregroundStyle(day.tsb >= 0 ? Color.green.opacity(0.2) : Color.orange.opacity(0.2))
+                            .foregroundStyle(.blue)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5))
+                            .interpolationMethod(.catmullRom)
 
                             LineMark(
                                 x: .value("Дата", day.dateKey),
-                                y: .value("Баланс", day.tsb)
+                                y: .value("ATL", day.atl),
+                                series: .value("Серия", "Неделя")
                             )
-                            .foregroundStyle(.primary)
-
-                            RuleMark(y: .value("Ноль", 0))
-                                .foregroundStyle(.secondary.opacity(0.5))
-                                .lineStyle(StrokeStyle(dash: [4, 4]))
+                            .foregroundStyle(.orange)
+                            .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                            .interpolationMethod(.catmullRom)
                         }
                         .chartXAxis(.hidden)
-                        .frame(height: 180)
+                        .frame(height: 160)
                     }
                 }
             }
-            .padding(20)
+            .padding(16)
         }
         #if os(iOS)
         .refreshable {
@@ -142,5 +148,52 @@ public struct TrainingLoadView: View {
         }
         #endif
         .navigationTitle("Нагрузка")
+    }
+}
+
+private struct TSBGaugeBar: View {
+    let tsb: Double
+
+    var body: some View {
+        // Диапазон шкалы: от -30 (слева, нагрузка) до +20 (справа, свежесть)
+        let clamped = max(-30.0, min(20.0, tsb))
+        let normalized = (clamped - (-30.0)) / 50.0 // 0...1
+        let zeroPos = 30.0 / 50.0 // 0.6
+
+        VStack(spacing: 4) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    LinearGradient(
+                        colors: [.orange, .blue, .green, .teal],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .opacity(0.28)
+                    .clipShape(Capsule())
+
+                    // Метка нуля
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.35))
+                        .frame(width: 1.5, height: 14)
+                        .offset(x: geo.size.width * zeroPos)
+
+                    // Текущее положение
+                    Circle()
+                        .fill(Color.primary)
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                        .offset(x: max(0, min(geo.size.width - 12, geo.size.width * normalized - 6)))
+                }
+            }
+            .frame(height: 14)
+
+            HStack {
+                Text("Нагрузка").font(.caption2).foregroundStyle(.secondary)
+                Spacer()
+                Text("0").font(.caption2).foregroundStyle(.secondary)
+                Spacer()
+                Text("Свежесть").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
     }
 }

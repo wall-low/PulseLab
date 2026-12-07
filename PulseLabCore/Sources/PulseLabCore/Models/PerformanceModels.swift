@@ -6,19 +6,66 @@ public enum BiologicalSex: String, Codable, Sendable {
     case other
 }
 
+public enum SkiWeatherLocation: String, Codable, CaseIterable, Identifiable, Sendable {
+    case saratov = "saratov"
+    case marks = "marks"
+    case currentGPS = "current_gps"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .saratov: return "Саратов"
+        case .marks: return "Маркс"
+        case .currentGPS: return "По GPS"
+        }
+    }
+
+    public var presetCoordinates: (lat: Double, lon: Double)? {
+        switch self {
+        case .saratov: return (51.5336, 46.0343)
+        case .marks: return (51.7111, 46.7486)
+        case .currentGPS: return nil
+        }
+    }
+}
+
 public struct AthleteProfile: Codable, Equatable, Sendable {
     public var maxHeartRate: Double
     public var restingHeartRate: Double
     public var thresholdHeartRate: Double
     public var biologicalSex: BiologicalSex
+    public var birthDate: Date?
+    public var heightCm: Double?
+    public var weightKg: Double?
+    public var weightUpdatedAt: Date?
+    public var preferredWeatherLocation: SkiWeatherLocation
     public var cssPacePer100mSec: Double?
     public var updatedAt: Date
 
+    public var ageYears: Int? {
+        guard let birthDate else { return nil }
+        return Calendar.current.dateComponents([.year], from: birthDate, to: Date()).year
+    }
+
+    public static let defaultBirthDate: Date = {
+        var comps = DateComponents()
+        comps.year = 2005
+        comps.month = 1
+        comps.day = 3
+        return Calendar(identifier: .gregorian).date(from: comps) ?? Date(timeIntervalSince1970: 1_104_710_400)
+    }()
+
     public init(
-        maxHeartRate: Double = 190,
-        restingHeartRate: Double = 52,
-        thresholdHeartRate: Double = 172,
+        maxHeartRate: Double = 198,
+        restingHeartRate: Double = 59,
+        thresholdHeartRate: Double = 178,
         biologicalSex: BiologicalSex = .male,
+        birthDate: Date? = AthleteProfile.defaultBirthDate,
+        heightCm: Double? = 179,
+        weightKg: Double? = 66,
+        weightUpdatedAt: Date? = nil,
+        preferredWeatherLocation: SkiWeatherLocation = .saratov,
         cssPacePer100mSec: Double? = nil,
         updatedAt: Date = Date()
     ) {
@@ -26,8 +73,28 @@ public struct AthleteProfile: Codable, Equatable, Sendable {
         self.restingHeartRate = restingHeartRate
         self.thresholdHeartRate = thresholdHeartRate
         self.biologicalSex = biologicalSex
+        self.birthDate = birthDate
+        self.heightCm = heightCm
+        self.weightKg = weightKg
+        self.weightUpdatedAt = weightUpdatedAt
+        self.preferredWeatherLocation = preferredWeatherLocation
         self.cssPacePer100mSec = cssPacePer100mSec
         self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.maxHeartRate = try c.decodeIfPresent(Double.self, forKey: .maxHeartRate) ?? 198
+        self.restingHeartRate = try c.decodeIfPresent(Double.self, forKey: .restingHeartRate) ?? 59
+        self.thresholdHeartRate = try c.decodeIfPresent(Double.self, forKey: .thresholdHeartRate) ?? 178
+        self.biologicalSex = try c.decodeIfPresent(BiologicalSex.self, forKey: .biologicalSex) ?? .male
+        self.birthDate = try c.decodeIfPresent(Date.self, forKey: .birthDate) ?? AthleteProfile.defaultBirthDate
+        self.heightCm = try c.decodeIfPresent(Double.self, forKey: .heightCm) ?? 179
+        self.weightKg = try c.decodeIfPresent(Double.self, forKey: .weightKg) ?? 66
+        self.weightUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .weightUpdatedAt)
+        self.preferredWeatherLocation = try c.decodeIfPresent(SkiWeatherLocation.self, forKey: .preferredWeatherLocation) ?? .saratov
+        self.cssPacePer100mSec = try c.decodeIfPresent(Double.self, forKey: .cssPacePer100mSec)
+        self.updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
     }
 }
 

@@ -1,8 +1,29 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import PulseLabCore
+
+struct PulseLabBackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.data] }
+    var data: Data
+
+    init(data: Data = Data()) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        self.data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
 
 public struct SettingsSyncView: View {
     @Bindable var store: PulseLabStore
+    @State private var showExporter = false
+    @State private var showImporter = false
+    @State private var exportDoc = PulseLabBackupDocument()
 
     public var body: some View {
         ScrollView {
@@ -92,6 +113,18 @@ public struct SettingsSyncView: View {
                             .buttonStyle(.bordered)
                             .disabled(store.isBusy)
                         }
+
+                        let skiCount = store.workouts.filter { $0.sportType.isSki }.count
+                        if skiCount > 0 {
+                            Button {
+                                Task { await store.backfillAllSkiWorkouts() }
+                            } label: {
+                                Label("Догрузить GPS, пульс и погоду для всех лыж (\(skiCount))", systemImage: "figure.skiing.crosscountry")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(store.isBusy)
+                        }
                     }
                 }
                 #endif
@@ -120,29 +153,60 @@ public struct SettingsSyncView: View {
                                 Text(peer.name)
                                     .font(.headline)
                                 Spacer()
-                                Button("Отправить данные") {
-                                    store.syncManager.syncWithPeer(id: peer.id)
+                                Button("Синхр.") {
+                                    store.syncManager.syncWithPeer(id: peer.id, fullSync: false)
                                 }
                                 .buttonStyle(.borderedProminent)
+                                Button("Всё") {
+                                    store.syncManager.syncWithPeer(id: peer.id, fullSync: true)
+                                }
+                                .buttonStyle(.bordered)
                             }
                             .padding(10)
                             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
                         }
                     }
+
+                    Divider()
+
+                    HStack(spacing: 10) {
+                        Button {
+                            if let blob = try? store.exportBackupBlob() {
+                                exportDoc = PulseLabBackupDocument(data: blob)
+                                showExporter = true
+                            }
+                        } label: {
+                            Label("Экспорт файла", systemImage: "square.and.arrow.up")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            showImporter = true
+                        } label: {
+                            Label("Импорт файла", systemImage: "square.and.arrow.down")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 }
 
-                SectionCard(title: "Профиль пульса", subtitle: "От точного HRmax и пульса покоя напрямую зависит расчёт баллов нагрузки") {
-                    if let suggested = store.suggestedRestingHeartRate {
+                SectionCard(title: "Профиль пульса и зоны (Карвонен)", subtitle: nil) {
+                    if store.suggestedMaxHeartRate != nil || store.suggestedRestingHeartRate != nil {
                         HStack {
-                            Text(String(format: "В Apple Здоровье твой пульс покоя ~%.0f уд/мин", suggested))
+                            let maxTxt = store.suggestedMaxHeartRate.map { "HRmax \(Int($0.rounded()))" } ?? ""
+                            let restTxt = store.suggestedRestingHeartRate.map { "Покой \(Int($0.rounded()))" } ?? ""
+                            Text("По твоим данным: \([maxTxt, restTxt].filter { !$0.isEmpty }.joined(separator: " • "))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Button("Подставить") {
-                                store.profile.restingHeartRate = suggested.rounded()
+                            Button("Применить") {
+                                if let m = store.suggestedMaxHeartRate { store.profile.maxHeartRate = m.rounded() }
+                                if let r = store.suggestedRestingHeartRate { store.profile.restingHeartRate = r.rounded() }
+                                store.profile.thresholdHeartRate = (store.profile.restingHeartRate + (store.profile.maxHeartRate - store.profile.restingHeartRate) * 0.86).rounded()
                                 store.saveProfile()
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.borderedProminent)
                             .controlSize(.small)
                         }
                     }
@@ -150,22 +214,35 @@ public struct SettingsSyncView: View {
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                         GridRow {
                             Text("Макс. пульс (HRmax)")
-                            TextField("190", value: $store.profile.maxHeartRate, format: .number)
+                            TextField("198", value: $store.profile.maxHeartRate, format: .number)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 90)
                         }
                         GridRow {
                             Text("Пульс покоя (HRrest)")
-                            TextField("52", value: $store.profile.restingHeartRate, format: .number)
+                            TextField("59", value: $store.profile.restingHeartRate, format: .number)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 90)
                         }
                         GridRow {
                             Text("Пороговый пульс (LTHR)")
-                            TextField("172", value: $store.profile.thresholdHeartRate, format: .number)
+                            TextField("178", value: $store.profile.thresholdHeartRate, format: .number)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 90)
                         }
+                    }
+
+                    // Превью текущих границ зон Z1–Z5
+                    let b = PerformanceEngine.heartRateZoneBounds(
+                        maxHeartRate: store.profile.maxHeartRate,
+                        restingHeartRate: store.profile.restingHeartRate
+                    )
+                    HStack(spacing: 6) {
+                        zonePill("Z1", "<\(b[0])", .gray)
+                        zonePill("Z2", "\(b[0])–\(b[1])", .blue)
+                        zonePill("Z3", "\(b[1])–\(b[2])", .green)
+                        zonePill("Z4", "\(b[2])–\(b[3])", .orange)
+                        zonePill("Z5", "\(b[3])+", .red)
                     }
 
                     Button("Сохранить и пересчитать") {
@@ -174,16 +251,54 @@ public struct SettingsSyncView: View {
                     .buttonStyle(.borderedProminent)
                 }
 
-                SectionCard(title: "База данных и демо-режим", subtitle: store.databasePath) {
-                    HStack {
-                        Button("Загрузить демо-данные (30 дн.)") {
+                SectionCard(title: "Профиль тела (из Apple Здоровья)", subtitle: "Возраст, рост и вес подтягиваются автоматически при синхронизации") {
+                    HStack(spacing: 10) {
+                        bodyPill("Возраст", store.profile.ageYears.map { "\($0) лет" } ?? "–")
+                        bodyPill("Рост", store.profile.heightCm.map { String(format: "%.0f см", $0) } ?? "–")
+                        bodyPill("Вес", store.profile.weightKg.map { String(format: "%.1f кг", $0) } ?? "–")
+                    }
+                }
+
+                SectionCard(
+                    title: "Локальная база (\(store.workouts.count) трен., \(store.dailyBiometrics.count) дн. биометрии)",
+                    subtitle: store.databasePath
+                ) {
+                    HStack(spacing: 10) {
+                        Button("Демо-данные (30 дн.)") {
                             store.loadDemoData()
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button("Очистить базу", role: .destructive) {
+                            store.clearLocalDatabase()
                         }
                         .buttonStyle(.bordered)
                     }
                 }
             }
             .padding(20)
+        }
+        .fileExporter(
+            isPresented: $showExporter,
+            document: exportDoc,
+            contentType: .data,
+            defaultFilename: "pulselab-sync.pulselab-backup"
+        ) { result in
+            if case .failure(let err) = result {
+                store.statusMessage = "Ошибка экспорта: \(err.localizedDescription)"
+            }
+        }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.data]) { result in
+            switch result {
+            case .success(let url):
+                let accessed = url.startAccessingSecurityScopedResource()
+                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: url) {
+                    store.importBackupBlob(data)
+                }
+            case .failure(let err):
+                store.statusMessage = "Ошибка выбора файла: \(err.localizedDescription)"
+            }
         }
         .navigationTitle("Настройки и синхронизация")
     }
@@ -196,5 +311,25 @@ public struct SettingsSyncView: View {
         case .completed(let count): return "Синхронизация завершена (тренировок: \(count))"
         case .failed(let err): return "Ошибка: \(err)"
         }
+    }
+
+    private func zonePill(_ z: String, _ range: String, _ color: Color) -> some View {
+        VStack(spacing: 1) {
+            Text(z).font(.caption2.weight(.bold)).foregroundStyle(color)
+            Text(range).font(.system(size: 10)).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity)
+        .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func bodyPill(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.weight(.bold)).monospacedDigit()
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
     }
 }

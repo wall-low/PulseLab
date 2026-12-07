@@ -28,7 +28,11 @@ public final class PulseLabStore {
     public var profile: AthleteProfile = AthleteProfile()
     public var weatherByWorkoutID: [UUID: WorkoutWeather] = [:]
     public var todayGlideForecast: GlideForecast?
+    public var forecastLocationTitle: String = "Саратов"
     public var isLoadingForecast: Bool = false
+    #if os(iOS)
+    private let locationFetcher = OneShotLocationFetcher()
+    #endif
 
     public var discoveredPeers: [DiscoveredPeer] = []
     public var syncState: PeerSyncState = .idle
@@ -78,10 +82,7 @@ public final class PulseLabStore {
         }
         self.syncManager = manager
 
-        // На первом запуске на Mac, если база пустая, загружаем 30-дневный демо-набор, чтобы сразу видеть графики
-        #if os(macOS)
-        try? DemoDataSeeder.seedIfEmpty(repository: repository)
-        #elseif os(iOS)
+        #if os(iOS)
         let coordinator = HealthKitSyncCoordinator(repository: repository)
         self.healthSyncCoordinator = coordinator
         self.isHealthKitConnected = (try? repository.fetchStateValue(Bool.self, forKey: "hk_user_authorized_v1")) ?? false
@@ -143,25 +144,58 @@ public final class PulseLabStore {
         )
     }
 
-    /// Загружает прогноз скольжения на сегодня по координатам последней лыжной трассы (или дефолтным).
+    /// Загружает прогноз скольжения на сегодня для выбранной локации (Саратов / Маркс / текущий GPS iPhone).
     public func refreshTodayGlideForecast() async {
         isLoadingForecast = true
         defer { isLoadingForecast = false }
 
-        var lat = 55.8200
-        var lon = 37.4500
-        if let lastSki = workouts.first(where: { $0.sportType.isSki }),
-           let pt = track(for: lastSki.id)?.gpsPoints.first {
-            lat = pt.latitude
-            lon = pt.longitude
+        var lat = 51.5336 // Саратов по умолчанию
+        var lon = 46.0343
+        var title = profile.preferredWeatherLocation.displayName
+
+        if let preset = profile.preferredWeatherLocation.presetCoordinates {
+            lat = preset.lat
+            lon = preset.lon
+        } else {
+            #if os(iOS)
+            if let coord = await locationFetcher.fetchCoordinate() {
+                lat = coord.latitude
+                lon = coord.longitude
+                title = "Твоя GPS-локация"
+            } else if let lastGPS = latestWorkoutGPSCoordinate() {
+                lat = lastGPS.lat
+                lon = lastGPS.lon
+                title = "Последний трек"
+            } else {
+                title = "Саратов"
+            }
+            #else
+            if let lastGPS = latestWorkoutGPSCoordinate() {
+                lat = lastGPS.lat
+                lon = lastGPS.lon
+                title = "Последний трек"
+            } else {
+                title = "Саратов"
+            }
+            #endif
         }
 
         do {
             let forecast = try await OpenMeteoWeatherService.fetchTodayGlideForecast(latitude: lat, longitude: lon)
             self.todayGlideForecast = forecast
+            self.forecastLocationTitle = title
         } catch {
             self.statusMessage = "Не удалось загрузить прогноз погоды: \(error.localizedDescription)"
         }
+    }
+
+    private func latestWorkoutGPSCoordinate() -> (lat: Double, lon: Double)? {
+        for w in workouts where w.sportType.isSki || w.sportType == .running || w.sportType == .cycling {
+            if let pt = track(for: w.id)?.gpsPoints.first {
+                return (pt.latitude, pt.longitude)
+            }
+        }
+        return nil
     }
 
     /// Загружает историческую погоду для конкретной лыжной тренировки по её GPS-треку.
@@ -204,10 +238,20 @@ public final class PulseLabStore {
     }
 
     public var suggestedRestingHeartRate: Double? {
-        let recent = dailyBiometrics.suffix(14).compactMap(\.restingHeartRateBpm).sorted()
+        let recent = dailyBiometrics.suffix(30).compactMap(\.restingHeartRateBpm).sorted()
         guard recent.count >= 3 else { return nil }
         let mid = recent.count / 2
         return recent.count % 2 == 0 ? (recent[mid - 1] + recent[mid]) / 2.0 : recent[mid]
+    }
+
+    /// Наблюдаемый HRmax по реальным тренировкам (берём 2-й по величине пик, чтобы отсечь одиночный сбой датчика).
+    public var suggestedMaxHeartRate: Double? {
+        let peaks = workouts
+            .compactMap(\.maxHeartRate)
+            .filter { $0 >= 150 && $0 <= 220 }
+            .sorted(by: >)
+        guard peaks.count >= 2 else { return peaks.first }
+        return peaks[1]
     }
 
     public func updateWorkoutMetadata(_ workout: Workout) {
@@ -233,6 +277,32 @@ public final class PulseLabStore {
             statusMessage = "Демо-данные за 30 дней загружены"
         } catch {
             statusMessage = "Ошибка: \(error.localizedDescription)"
+        }
+    }
+
+    public func clearLocalDatabase() {
+        do {
+            try repository.clearAllData()
+            reloadAll()
+            statusMessage = "Локальная база очищена – готова к синхронизации"
+        } catch {
+            statusMessage = "Ошибка очистки: \(error.localizedDescription)"
+        }
+    }
+
+    public func exportBackupBlob() throws -> Data {
+        try syncManager.exportBackupData()
+    }
+
+    public func importBackupBlob(_ data: Data) {
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let count = try syncManager.importBackupData(data)
+            reloadAll()
+            statusMessage = "Импортировано из файла: \(count) трен."
+        } catch {
+            statusMessage = "Ошибка импорта файла: \(error.localizedDescription)"
         }
     }
 
@@ -289,6 +359,12 @@ public final class PulseLabStore {
 
         var lines: [String] = []
         lines.append("# PulseLab Summary – последние \(days) дней")
+        var bodyParts: [String] = []
+        if let age = profile.ageYears { bodyParts.append("Возраст: \(age) лет") }
+        if let h = profile.heightCm { bodyParts.append(String(format: "Рост: %.0f см", h)) }
+        if let w = profile.weightKg { bodyParts.append(String(format: "Вес: %.1f кг", w)) }
+        bodyParts.append(String(format: "HRmax: %.0f / Покой: %.0f", profile.maxHeartRate, profile.restingHeartRate))
+        lines.append("Профиль: " + bodyParts.joined(separator: " • "))
         lines.append("Всего тренировок: \(recent.count)")
         let totalKm = recent.compactMap(\.distanceMeters).reduce(0, +) / 1000.0
         let totalTrimp = recent.compactMap(\.trimp).reduce(0, +)
@@ -374,10 +450,9 @@ public final class PulseLabStore {
         statusMessage = "Полный переимпорт за \(daysBack) дней..."
         defer { isBusy = false }
         do {
-            if !isHealthKitConnected {
-                try await coordinator.requestAuthorization()
-                isHealthKitConnected = true
-            }
+            // Всегда запрашиваем права при ручном переимпорте, чтобы подхватить новые типы (рост, вес, усилие Watch)
+            try await coordinator.requestAuthorization()
+            isHealthKitConnected = true
             let report = try await coordinator.fullImport(daysBack: daysBack)
             let now = Date()
             lastHealthKitSyncDate = now
@@ -433,6 +508,31 @@ public final class PulseLabStore {
             statusMessage = loaded ? "GPS и пульс загружены и проанализированы" : "Тренировка не найдена в Apple Здоровье"
         } catch {
             statusMessage = "Ошибка загрузки GPS: \(error.localizedDescription)"
+        }
+    }
+
+    /// Пакетная догрузка GPS, пульса и погоды для всех лыжных тренировок.
+    public func backfillAllSkiWorkouts() async {
+        guard let coordinator = healthSyncCoordinator else { return }
+        isBusy = true
+        historyImportProgress = 0.02
+        historyImportLabel = "Поиск лыжных тренировок..."
+        defer {
+            isBusy = false
+            historyImportProgress = nil
+            historyImportLabel = nil
+        }
+        do {
+            let count = try await coordinator.backfillAllSkiWorkouts { [weak self] progress, label in
+                Task { @MainActor in
+                    self?.historyImportProgress = progress
+                    self?.historyImportLabel = label
+                }
+            }
+            reloadAll()
+            statusMessage = "Догружено лыжных тренировок: \(count)"
+        } catch {
+            statusMessage = "Ошибка догрузки лыж: \(error.localizedDescription)"
         }
     }
     #endif

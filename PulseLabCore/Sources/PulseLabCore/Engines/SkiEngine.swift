@@ -194,6 +194,18 @@ public enum SkiEngine {
         return max(0, speedMps * max(0.5, factor))
     }
 
+    /// Универсальные 1-км сплиты (для бега и вело) с линейной интерполяцией, темпом, пульсом и набором высоты.
+    public static func buildKilometerSplits(
+        gpsPoints rawPoints: [GPSPoint],
+        hrPoints: [HRPoint],
+        events: [WorkoutEvent] = []
+    ) -> [SkiSplit] {
+        guard let result = analyze(workoutID: UUID(), gpsPoints: rawPoints, hrPoints: hrPoints, events: events) else {
+            return []
+        }
+        return result.metrics.splits
+    }
+
     public static func haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double) -> Double {
         let r = 6_371_000.0
         let dLat = (lat2 - lat1) * .pi / 180.0
@@ -240,9 +252,10 @@ public enum SkiEngine {
         windowMeters: Double
     ) -> [Double] {
         let n = points.count
-        // Отфильтровываем точки с невалидной вертикальной точностью (интерполируем от ближайших валидных)
+        // Отфильтровываем точки с невалидной вертикальной точностью (заменяем начальные и промежуточные выбросы)
         var raw = points.map(\.altitudeMeters)
-        var lastValidAlt: Double?
+        let firstValidAlt = points.first(where: { $0.verticalAccuracy >= 0 && $0.verticalAccuracy <= 25 })?.altitudeMeters
+        var lastValidAlt: Double? = firstValidAlt
         for i in 0..<n {
             if points[i].verticalAccuracy >= 0 && points[i].verticalAccuracy <= 25 {
                 lastValidAlt = points[i].altitudeMeters

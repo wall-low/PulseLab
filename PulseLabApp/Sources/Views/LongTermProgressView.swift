@@ -64,29 +64,21 @@ public struct LongTermProgressView: View {
                     )
                 }
 
-                // Блок: что повлияло на прогресс (инсайты и корреляции)
+                // Компактные бейджи выводов (минимум текста)
                 if !report.insights.isEmpty {
-                    SectionCard(
-                        title: "Что изменилось и что могло повлиять",
-                        subtitle: "Наблюдаемые связи по твоей истории (объём, сон, пульс покоя)"
-                    ) {
-                        VStack(alignment: .leading, spacing: 10) {
+                    SectionCard(title: "Ключевые сдвиги", subtitle: nil) {
+                        VStack(alignment: .leading, spacing: 8) {
                             ForEach(report.insights) { insight in
-                                HStack(alignment: .top, spacing: 10) {
+                                HStack(spacing: 10) {
                                     Image(systemName: iconName(for: insight.isPositive))
                                         .foregroundStyle(iconColor(for: insight.isPositive))
-                                        .font(.title3)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(insight.title)
-                                            .font(.subheadline.weight(.semibold))
-                                        Text(insight.detail)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
+                                        .font(.headline)
+                                    Text(insight.title)
+                                        .font(.subheadline.weight(.semibold))
+                                    Spacer()
                                 }
                                 .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+                                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
                             }
                         }
                     }

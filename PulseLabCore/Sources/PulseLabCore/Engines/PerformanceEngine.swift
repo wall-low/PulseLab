@@ -34,9 +34,11 @@ public enum PerformanceEngine {
         }()
         let hrReserve = max(20.0, profile.maxHeartRate - profile.restingHeartRate)
         let pauses = events.filter { $0.eventType == .pause }
+        let pauseSec = pauses.reduce(0.0) { $0 + max(0, $1.endOffsetSec - $1.startOffsetSec) }
+        let activeDurSec = max(0, durationSec - pauseSec)
 
-        if hrPoints.count >= 2 {
-            let sorted = hrPoints.filter { $0.bpm > 30 && $0.bpm < 240 }.sorted { $0.offsetSec < $1.offsetSec }
+        let sorted = hrPoints.filter { $0.bpm > 30 && $0.bpm < 240 }.sorted { $0.offsetSec < $1.offsetSec }
+        if sorted.count >= 2 {
             var trimp = 0.0
             var coveredSec = 0.0
             for i in 1..<sorted.count {
@@ -52,15 +54,14 @@ public enum PerformanceEngine {
                 trimp += dtMin * hrr * a * exp(k * hrr)
                 coveredSec += dtSec
             }
-            if coveredSec > 30 {
+            let minCoverageSec = activeDurSec > 0 ? max(30.0, activeDurSec * 0.5) : 30.0
+            if coveredSec >= minCoverageSec {
                 return trimp
             }
         }
 
-        if let avgHR = avgHeartRate, avgHR > profile.restingHeartRate, durationSec > 0 {
-            let pauseSec = pauses.reduce(0.0) { $0 + max(0, $1.endOffsetSec - $1.startOffsetSec) }
-            let activeDurMin = max(0, durationSec - pauseSec) / 60.0
-            guard activeDurMin > 0 else { return nil }
+        if let avgHR = avgHeartRate, avgHR > profile.restingHeartRate, activeDurSec > 0 {
+            let activeDurMin = activeDurSec / 60.0
             let hrr = max(0, min(1.05, (avgHR - profile.restingHeartRate) / hrReserve))
             return activeDurMin * hrr * a * exp(k * hrr)
         }
@@ -73,15 +74,27 @@ public enum PerformanceEngine {
         return nil
     }
 
-    /// Распределение времени по 5 пульсовым зонам (% от HRmax), без пауз.
+    /// Расчёт границ 5 пульсовых зон по методу Карвонена (% от резерва пульса HRR = HRmax − HRrest).
+    /// Возвращает 4 пороговых значения в уд/мин: [граница Z1/Z2, Z2/Z3, Z3/Z4, Z4/Z5].
+    public static func heartRateZoneBounds(maxHeartRate: Double, restingHeartRate: Double) -> [Int] {
+        let reserve = max(20.0, maxHeartRate - restingHeartRate)
+        return [0.60, 0.70, 0.80, 0.90].map { pct in
+            Int((restingHeartRate + reserve * pct).rounded())
+        }
+    }
+
+    /// Распределение времени по 5 пульсовым зонам по резерву пульса (метод Карвонена), без пауз.
     public static func calculateHeartRateZones(
         hrPoints: [HRPoint],
         maxHeartRate: Double,
+        restingHeartRate: Double = 59,
         events: [WorkoutEvent] = []
     ) -> HeartRateZoneSummary {
-        guard hrPoints.count >= 2, maxHeartRate > 100 else { return HeartRateZoneSummary() }
+        guard maxHeartRate > restingHeartRate + 20 else { return HeartRateZoneSummary() }
         let sorted = hrPoints.filter { $0.bpm > 30 && $0.bpm < 240 }.sorted { $0.offsetSec < $1.offsetSec }
+        guard sorted.count >= 2 else { return HeartRateZoneSummary() }
         let pauses = events.filter { $0.eventType == .pause }
+        let reserve = maxHeartRate - restingHeartRate
         var summary = HeartRateZoneSummary()
 
         for i in 1..<sorted.count {
@@ -92,8 +105,8 @@ public enum PerformanceEngine {
             if pauses.contains(where: { $0.endOffsetSec > t0 && $0.startOffsetSec < t1 }) { continue }
 
             let midBpm = (sorted[i - 1].bpm + sorted[i].bpm) / 2.0
-            let ratio = midBpm / maxHeartRate
-            switch ratio {
+            let hrr = (midBpm - restingHeartRate) / reserve
+            switch hrr {
             case ..<0.60: summary.zone1Sec += dt
             case 0.60..<0.70: summary.zone2Sec += dt
             case 0.70..<0.80: summary.zone3Sec += dt

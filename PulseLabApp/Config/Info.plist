@@ -7,9 +7,11 @@
 		<string>_pulselab-sync._tcp</string>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV и сон для расчёта спортивной аналитики.</string>
+	<string>PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV, сон и профиль тела для расчёта спортивной аналитики.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>PulseLab сохраняет записанные тренировки в Apple Health.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>PulseLab использует местоположение для прогноза погоды и скольжения лыж в твоём текущем городе.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>PulseLab использует локальную сеть и Peer-to-Peer Wi-Fi для прямой синхронизации тренировок между iPhone и Mac.</string>
 </dict>

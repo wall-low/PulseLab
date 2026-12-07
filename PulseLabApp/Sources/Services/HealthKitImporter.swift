@@ -73,6 +73,15 @@ public actor HealthKitSyncCoordinator {
     public func loadDetailedTrack(workoutID: UUID) async throws -> Bool {
         try await importer.loadDetailedTrack(workoutID: workoutID)
     }
+
+    public func backfillAllSkiWorkouts(
+        onProgress: @escaping @Sendable (Double, String) -> Void
+    ) async throws -> Int {
+        if isSyncing { return 0 }
+        isSyncing = true
+        defer { isSyncing = false }
+        return try await importer.backfillAllSkiWorkouts(onProgress: onProgress)
+    }
 }
 
 /// Импортёр тренировок, событий пауз/кругов, GPS-маршрутов, пульса, плавания и биометрии из Apple Health.
@@ -111,12 +120,23 @@ public final class HealthKitImporter: @unchecked Sendable {
             HKQuantityType(.distanceCycling),
             HKQuantityType(.distanceSwimming),
             HKQuantityType(.swimmingStrokeCount),
+            HKQuantityType(.height),
+            HKQuantityType(.bodyMass),
             HKCategoryType(.sleepAnalysis)
         ]
+
+        if let dob = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) {
+            readTypes.insert(dob)
+        }
+        if let sex = HKObjectType.characteristicType(forIdentifier: .biologicalSex) {
+            readTypes.insert(sex)
+        }
 
         if #available(iOS 18.0, *) {
             readTypes.insert(HKQuantityType(.distanceCrossCountrySkiing))
             readTypes.insert(HKQuantityType(.crossCountrySkiingSpeed))
+            readTypes.insert(HKQuantityType(.workoutEffortScore))
+            readTypes.insert(HKQuantityType(.estimatedWorkoutEffortScore))
         }
 
         try await store.requestAuthorization(toShare: [], read: readTypes)
@@ -208,13 +228,13 @@ public final class HealthKitImporter: @unchecked Sendable {
         }
         try? repository.saveStateValue(Array(pendingIDs), forKey: Self.pendingDetailIDsKey)
 
-        // 4. Обновляем биометрию за последние 5 дней (быстро и ловит ночной сон / утренний HRV)
+        // 4. Обновляем биометрию за последние 5 дней + профиль тела (возраст, пол, рост, вес)
         let bioStart = Calendar.current.date(byAdding: .day, value: currentAnchor == nil ? -90 : -5, to: Date()) ?? .distantPast
         try await importBiometrics(startDate: bioStart, warnings: &warnings)
+        await importAthleteBodyProfile()
 
-        if !added.isEmpty || deletedCount > 0 || backfilledCount > 0 || currentAnchor == nil {
-            try AnalysisOrchestrator.recomputePerformanceHistory(repository: repository, through: Date())
-        }
+        // Всегда пересчитываем Recovery/Readiness и ATL/CTL/TSB, чтобы свежий сон/HRV/RHR сразу отражались даже в дни отдыха
+        try AnalysisOrchestrator.recomputePerformanceHistory(repository: repository, through: Date())
 
         // 5. Продвигаем anchor ТОЛЬКО после успешной записи в SQLite
         if let nextAnchor {
@@ -247,6 +267,7 @@ public final class HealthKitImporter: @unchecked Sendable {
 
         try? repository.saveStateValue(Array(pendingIDs), forKey: Self.pendingDetailIDsKey)
         try await importBiometrics(startDate: startDate, warnings: &warnings)
+        await importAthleteBodyProfile()
         try AnalysisOrchestrator.recomputePerformanceHistory(repository: repository, through: Date())
 
         if let freshAnchor {
@@ -301,12 +322,13 @@ public final class HealthKitImporter: @unchecked Sendable {
                     let avgHR = hrStats?.averageQuantity()?.doubleValue(for: bpmUnit)
                     let maxHR = hrStats?.maximumQuantity()?.doubleValue(for: bpmUnit)
                     let events = extractWorkoutEvents(from: hk)
+                    let effortRPE = extractEffortScore(from: hk)
 
                     let trimp = PerformanceEngine.calculateTRIMP(
                         hrPoints: [],
                         durationSec: hk.duration,
                         avgHeartRate: avgHR,
-                        rpe: nil,
+                        rpe: effortRPE,
                         events: events,
                         profile: profile
                     )
@@ -324,6 +346,7 @@ public final class HealthKitImporter: @unchecked Sendable {
                         maxHeartRate: maxHR,
                         activeEnergyKcal: kcal,
                         trimp: trimp,
+                        rpe: effortRPE,
                         poolLengthMeters: poolLen,
                         sourceApp: hk.sourceRevision.source.name,
                         updatedAt: hk.endDate
@@ -353,6 +376,40 @@ public final class HealthKitImporter: @unchecked Sendable {
         return true
     }
 
+    /// Пакетная догрузка GPS, пульса (из Apple Watch по времени тренировки), SkiMetrics и погоды для всех лыжных тренировок.
+    public func backfillAllSkiWorkouts(
+        onProgress: @escaping @Sendable (Double, String) -> Void
+    ) async throws -> Int {
+        let allWorkouts = try repository.fetchWorkouts(limit: 5_000)
+        let skiWorkouts = allWorkouts.filter { $0.sportType.isSki && !$0.isDeleted }
+        let targets = skiWorkouts.filter { w in
+            let hasSki = (try? repository.fetchSkiMetrics(workoutID: w.id)) != nil
+            let hasWeather = (try? repository.fetchWorkoutWeather(workoutID: w.id)) != nil
+            let hasHR = (w.avgHeartRate ?? 0) > 40
+            return !(hasSki && hasWeather && hasHR)
+        }
+        guard !targets.isEmpty else {
+            onProgress(1.0, "Все лыжные тренировки уже обработаны")
+            return 0
+        }
+
+        var updated = 0
+        var warnings: [String] = []
+        for (idx, w) in targets.enumerated() {
+            onProgress(Double(idx) / Double(targets.count), "Лыжи \(idx + 1) из \(targets.count)...")
+            let pred = HKQuery.predicateForObject(with: w.id)
+            if let hk = (try? await fetchWorkouts(predicate: pred))?.first {
+                _ = try? await processSingleWorkout(hk, warnings: &warnings)
+                updated += 1
+                // Пауза 200 мс, чтобы бережно обращаться к Open-Meteo
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+        try AnalysisOrchestrator.recomputePerformanceHistory(repository: repository, through: Date())
+        onProgress(1.0, "Обновлено лыжных тренировок: \(updated)")
+        return updated
+    }
+
     // MARK: - Single Workout Processing
 
     /// Возвращает `true`, если для уличной тренировки ещё не долетел GPS-маршрут или пульс (нужна повторная проверка).
@@ -361,6 +418,8 @@ public final class HealthKitImporter: @unchecked Sendable {
         let poolLen = (hk.metadata?[HKMetadataKeyLapLength] as? HKQuantity)?.doubleValue(for: .meter())
         let elevGain = (hk.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
         let elevLoss = (hk.metadata?[HKMetadataKeyElevationDescended] as? HKQuantity)?.doubleValue(for: .meter())
+        let hkWeatherTempC = (hk.metadata?[HKMetadataKeyWeatherTemperature] as? HKQuantity)?.doubleValue(for: .degreeCelsius())
+        let hkWeatherHumidity: Double? = (hk.metadata?[HKMetadataKeyWeatherHumidity] as? HKQuantity).map { $0.doubleValue(for: .percent()) * 100.0 }
         let events = extractWorkoutEvents(from: hk)
 
         var hrPoints: [HRPoint] = []
@@ -386,6 +445,7 @@ public final class HealthKitImporter: @unchecked Sendable {
         let maxHR = hrPoints.filter { $0.bpm > 30 && $0.bpm < 240 }.map(\.bpm).max()
         let dist = resolveDistanceMeters(for: hk, sport: sport)
         let kcal = hk.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
+        let effortRPE = await fetchEffortScore(for: hk) ?? extractEffortScore(from: hk)
 
         let workout = Workout(
             id: hk.uuid,
@@ -399,6 +459,8 @@ public final class HealthKitImporter: @unchecked Sendable {
             avgHeartRate: avgHR,
             maxHeartRate: maxHR,
             activeEnergyKcal: kcal,
+            rpe: effortRPE,
+            temperatureCelsius: hkWeatherTempC,
             poolLengthMeters: poolLen,
             sourceApp: hk.sourceRevision.source.name,
             updatedAt: hk.endDate
@@ -432,16 +494,51 @@ public final class HealthKitImporter: @unchecked Sendable {
 
         try AnalysisOrchestrator.analyzeWorkout(id: hk.uuid, repository: repository)
 
-        // Best-effort автозагрузка погоды для лыжных тренировок по GPS
-        if sport.isSki,
-           let firstGPS = gpsPoints.first,
-           (try? repository.fetchWorkoutWeather(workoutID: hk.uuid)) == nil {
-            if let weather = try? await OpenMeteoWeatherService.fetchWorkoutWeather(
-                workoutID: hk.uuid,
-                latitude: firstGPS.latitude,
-                longitude: firstGPS.longitude,
-                date: hk.startDate
-            ) {
+        // Погода для лыж: приоритет родным метаданным Apple Watch (температура/влажность),
+        // а ветер и свежий снег за 12 ч дополняем через Open-Meteo по GPS-координатам.
+        if sport.isSki, (try? repository.fetchWorkoutWeather(workoutID: hk.uuid)) == nil {
+            var resolvedWeather: WorkoutWeather?
+            if let firstGPS = gpsPoints.first,
+               var om = try? await OpenMeteoWeatherService.fetchWorkoutWeather(
+                    workoutID: hk.uuid,
+                    latitude: firstGPS.latitude,
+                    longitude: firstGPS.longitude,
+                    date: hk.startDate
+               ) {
+                if let appleTemp = hkWeatherTempC { om.temperatureC = appleTemp }
+                if let appleHum = hkWeatherHumidity, appleHum > 0 && appleHum <= 100 { om.humidityPercent = appleHum }
+                let reassessed = SkiWeatherEngine.assessGlide(
+                    temperatureC: om.temperatureC,
+                    humidityPercent: om.humidityPercent,
+                    windSpeedMps: om.windSpeedMps,
+                    snowfallCm: om.snowfallCm,
+                    precipitationMm: om.precipitationMm
+                )
+                om.glideScore = reassessed.glideScore
+                om.glideRating = reassessed.rating
+                om.summary = reassessed.headline
+                resolvedWeather = om
+            } else if let appleTemp = hkWeatherTempC {
+                let hum = hkWeatherHumidity ?? 75.0
+                let assess = SkiWeatherEngine.assessGlide(
+                    temperatureC: appleTemp,
+                    humidityPercent: hum,
+                    windSpeedMps: 2.5,
+                    snowfallCm: 0,
+                    precipitationMm: 0
+                )
+                resolvedWeather = WorkoutWeather(
+                    workoutID: hk.uuid,
+                    temperatureC: appleTemp,
+                    humidityPercent: hum,
+                    windSpeedMps: 2.5,
+                    glideScore: assess.glideScore,
+                    glideRating: assess.rating,
+                    summary: assess.headline
+                )
+            }
+
+            if let weather = resolvedWeather {
                 try? repository.saveWorkoutWeather(weather)
                 if var saved = try? repository.fetchWorkout(id: hk.uuid) {
                     var changed = false
@@ -511,6 +608,39 @@ public final class HealthKitImporter: @unchecked Sendable {
     }
 
     // MARK: - Helpers
+
+    /// Читает оценку тяжести (1–10) Apple Watch из статистики тренировки (быстро, для массового импорта).
+    private func extractEffortScore(from hk: HKWorkout) -> Int? {
+        if #available(iOS 18.0, *) {
+            let unit = HKUnit.appleEffortScore()
+            if let manual = hk.statistics(for: HKQuantityType(.workoutEffortScore))?.averageQuantity()?.doubleValue(for: unit),
+               manual >= 1 && manual <= 10 {
+                return Int(manual.rounded())
+            }
+            if let est = hk.statistics(for: HKQuantityType(.estimatedWorkoutEffortScore))?.averageQuantity()?.doubleValue(for: unit),
+               est >= 1 && est <= 10 {
+                return Int(est.rounded())
+            }
+        }
+        return nil
+    }
+
+    /// Читает оценку усилия (1–10) по связанным семплам тренировки (iOS 18+ workoutEffortScore).
+    private func fetchEffortScore(for workout: HKWorkout) async -> Int? {
+        if #available(iOS 18.0, *) {
+            let pred = HKQuery.predicateForObjects(from: workout)
+            let unit = HKUnit.appleEffortScore()
+            if let manual = (try? await fetchQuantitySamples(type: HKQuantityType(.workoutEffortScore), predicate: pred))?.last {
+                let val = manual.quantity.doubleValue(for: unit)
+                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+            }
+            if let est = (try? await fetchQuantitySamples(type: HKQuantityType(.estimatedWorkoutEffortScore), predicate: pred))?.last {
+                let val = est.quantity.doubleValue(for: unit)
+                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+            }
+        }
+        return nil
+    }
 
     private func resolveDistanceMeters(for hk: HKWorkout, sport: SportType) -> Double? {
         if sport.isSki {
@@ -815,6 +945,68 @@ public final class HealthKitImporter: @unchecked Sendable {
             for bio in byDay.values {
                 try repository.upsertDailyBiometrics(bio)
             }
+        }
+    }
+
+    /// Импорт возраста, пола, роста (см) и последнего веса (кг) из Apple Health без перезаписи пустыми значениями.
+    public func importAthleteBodyProfile() async {
+        guard var profile = try? repository.fetchAthleteProfile() else { return }
+        var changed = false
+
+        if let dobComponents = try? store.dateOfBirthComponents(),
+           let dob = Calendar.current.date(from: dobComponents) {
+            if profile.birthDate != dob {
+                profile.birthDate = dob
+                changed = true
+            }
+        }
+
+        if let sexObj = try? store.biologicalSex() {
+            let mapped: BiologicalSex? = {
+                switch sexObj.biologicalSex {
+                case .male: return .male
+                case .female: return .female
+                case .other: return .other
+                default: return nil
+                }
+            }()
+            if let mapped, profile.biologicalSex != mapped {
+                profile.biologicalSex = mapped
+                changed = true
+            }
+        }
+
+        if let latestHeight = try? await fetchMostRecentQuantitySample(type: HKQuantityType(.height)) {
+            let cm = latestHeight.quantity.doubleValue(for: .meterUnit(with: .centi))
+            if cm > 80 && cm < 250 {
+                profile.heightCm = cm
+                changed = true
+            }
+        }
+
+        if let latestWeight = try? await fetchMostRecentQuantitySample(type: HKQuantityType(.bodyMass)) {
+            let kg = latestWeight.quantity.doubleValue(for: .gramUnit(with: .kilo))
+            if kg > 30 && kg < 250 {
+                profile.weightKg = kg
+                profile.weightUpdatedAt = latestWeight.startDate
+                changed = true
+            }
+        }
+
+        if changed {
+            profile.updatedAt = Date()
+            try? repository.saveAthleteProfile(profile)
+        }
+    }
+
+    private func fetchMostRecentQuantitySample(type: HKQuantityType) async throws -> HKQuantitySample? {
+        try await withCheckedThrowingContinuation { cont in
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            let q = HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: [sort]) { _, samples, error in
+                if let error { cont.resume(throwing: error); return }
+                cont.resume(returning: (samples as? [HKQuantitySample])?.first)
+            }
+            store.execute(q)
         }
     }
 

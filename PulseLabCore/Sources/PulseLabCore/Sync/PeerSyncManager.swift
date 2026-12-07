@@ -109,6 +109,10 @@ public final class PeerSyncManager: @unchecked Sendable {
                 NSLocalizedDescriptionKey: "Неподдерживаемая версия протокола: \(payload.protocolVersion)"
             ])
         }
+        // Если пришли реальные тренировки (не Demo), автоматически удаляем локальные демо-тренировки на Mac
+        if payload.workouts.contains(where: { $0.sourceApp != "PulseLab Demo" }) {
+            _ = try? repository.purgeDemoWorkouts()
+        }
         let affected = try repository.mergeDelta(payload)
         for id in affected {
             try AnalysisOrchestrator.analyzeWorkout(id: id, repository: repository)

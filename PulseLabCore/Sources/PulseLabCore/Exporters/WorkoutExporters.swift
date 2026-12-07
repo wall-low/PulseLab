@@ -106,6 +106,9 @@ public enum WorkoutExporters {
         if let trimp = workout.trimp {
             out.append(String(format: "- TRIMP: %.1f", trimp))
         }
+        if let rpe = workout.rpe {
+            out.append("- Субъективная тяжесть (Apple Watch Effort): \(rpe) / 10")
+        }
         if let snow = workout.snowCondition {
             out.append("- Условия снега: \(snow.displayName)")
         }

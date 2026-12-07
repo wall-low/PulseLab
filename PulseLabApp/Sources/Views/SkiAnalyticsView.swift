@@ -19,11 +19,25 @@ public struct SkiAnalyticsView: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                // 1. Прогноз скольжения на сегодня (Open-Meteo)
+                // 1. Прогноз скольжения на сегодня (Саратов / Маркс / GPS -> Open-Meteo)
                 SectionCard(
-                    title: "Прогноз скольжения сегодня",
-                    subtitle: "Оценка условий на трассе (температура, влажность, ветер, свежий снег)"
+                    title: "Скольжение сегодня – \(store.forecastLocationTitle)",
+                    subtitle: nil
                 ) {
+                    Picker("Локация", selection: Binding(
+                        get: { store.profile.preferredWeatherLocation },
+                        set: { newLoc in
+                            store.profile.preferredWeatherLocation = newLoc
+                            try? store.repository.saveAthleteProfile(store.profile)
+                            Task { await store.refreshTodayGlideForecast() }
+                        }
+                    )) {
+                        ForEach(SkiWeatherLocation.allCases) { loc in
+                            Text(loc.displayName).tag(loc)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
                     if let f = store.todayGlideForecast {
                         VStack(alignment: .leading, spacing: 12) {
                             HStack(alignment: .center, spacing: 12) {
@@ -102,27 +116,23 @@ public struct SkiAnalyticsView: View {
                     )
                 }
 
-                // 2. Персональный анализ: в какую погоду у тебя лучше катят лыжи
+                // 2. Персональный анализ: визуальные шкалы скорости по погоде
                 let weatherImpact = store.personalWeatherImpact()
                 if !weatherImpact.isEmpty {
-                    SectionCard(
-                        title: "В какую погоду у тебя лучше катят лыжи",
-                        subtitle: "Сравнение твоей реальной скорости и SEI по погодным условиям"
-                    ) {
-                        VStack(spacing: 8) {
+                    let maxSpd = max(1.0, weatherImpact.map(\.avgSpeedKmh).max() ?? 15.0)
+                    SectionCard(title: "Скорость по погоде", subtitle: nil) {
+                        VStack(spacing: 10) {
                             ForEach(weatherImpact) { bucket in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
                                         Text(bucket.label)
-                                            .font(.subheadline.weight(.semibold))
-                                        Text("\(bucket.workoutCount) трен. • скольжение \(Int(bucket.avgGlideScore))/100")
+                                            .font(.caption.weight(.semibold))
+                                        Text("(\(bucket.workoutCount))")
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Spacer()
                                         Text(String(format: "%.1f км/ч", bucket.avgSpeedKmh))
-                                            .font(.subheadline.weight(.bold))
+                                            .font(.caption.weight(.bold))
                                             .monospacedDigit()
                                         if let sei = bucket.avgSEI {
                                             Text(String(format: "SEI %.2f", sei))
@@ -131,9 +141,15 @@ public struct SkiAnalyticsView: View {
                                                 .monospacedDigit()
                                         }
                                     }
+                                    GeometryReader { geo in
+                                        ZStack(alignment: .leading) {
+                                            Capsule().fill(Color.primary.opacity(0.06))
+                                            Capsule().fill(Color.cyan.gradient)
+                                                .frame(width: max(8, geo.size.width * min(1.0, bucket.avgSpeedKmh / maxSpd)))
+                                        }
+                                    }
+                                    .frame(height: 7)
                                 }
-                                .padding(10)
-                                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
                             }
                         }
                     }

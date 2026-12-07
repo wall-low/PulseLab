@@ -13,6 +13,8 @@
 		7DABC8327FD6733C8991B579 /* PulseLabStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E03A5B19C86311E6D3AD376 /* PulseLabStore.swift */; };
 		A3FDB44C22D89CD90CB18A60 /* HealthKitImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */; };
 		2F869D2BF153D16CCDD1339C /* HealthKitImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */; };
+		7CF0AC0DA988599985B0D4FE /* OneShotLocationFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B710236561AC3280386529 /* OneShotLocationFetcher.swift */; };
+		7E177F483DBC7B1F790EC477 /* OneShotLocationFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B710236561AC3280386529 /* OneShotLocationFetcher.swift */; };
 		FCD1DA960C5CF95101249B37 /* WatchConnectivityReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */; };
 		AEDB59861F9D9B911DB6EA65 /* WatchConnectivityReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */; };
 		DB9E348E0A207F63D2A7C68B /* AIBridgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CAF94F0D1A51324851E8DA /* AIBridgeView.swift */; };
@@ -86,6 +88,7 @@
 		D91916509AC3BB68FA8C9176 /* PulseLabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PulseLabApp.swift"; path = "PulseLabApp/Sources/App/PulseLabApp.swift"; sourceTree = SOURCE_ROOT; };
 		7E03A5B19C86311E6D3AD376 /* PulseLabStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PulseLabStore.swift"; path = "PulseLabApp/Sources/App/PulseLabStore.swift"; sourceTree = SOURCE_ROOT; };
 		5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HealthKitImporter.swift"; path = "PulseLabApp/Sources/Services/HealthKitImporter.swift"; sourceTree = SOURCE_ROOT; };
+		01B710236561AC3280386529 /* OneShotLocationFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OneShotLocationFetcher.swift"; path = "PulseLabApp/Sources/Services/OneShotLocationFetcher.swift"; sourceTree = SOURCE_ROOT; };
 		32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WatchConnectivityReceiver.swift"; path = "PulseLabApp/Sources/Services/WatchConnectivityReceiver.swift"; sourceTree = SOURCE_ROOT; };
 		95CAF94F0D1A51324851E8DA /* AIBridgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AIBridgeView.swift"; path = "PulseLabApp/Sources/Views/AIBridgeView.swift"; sourceTree = SOURCE_ROOT; };
 		9C783F630F350C7673275C00 /* ComparisonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ComparisonsView.swift"; path = "PulseLabApp/Sources/Views/ComparisonsView.swift"; sourceTree = SOURCE_ROOT; };
@@ -152,6 +155,7 @@
 				D91916509AC3BB68FA8C9176 /* PulseLabApp.swift */,
 				7E03A5B19C86311E6D3AD376 /* PulseLabStore.swift */,
 				5AE4E32A7C8BBD20BF6FC328 /* HealthKitImporter.swift */,
+				01B710236561AC3280386529 /* OneShotLocationFetcher.swift */,
 				32F3DD8060399457135CEC67 /* WatchConnectivityReceiver.swift */,
 				95CAF94F0D1A51324851E8DA /* AIBridgeView.swift */,
 				9C783F630F350C7673275C00 /* ComparisonsView.swift */,
@@ -226,6 +230,7 @@
 				6D2A4095109D80AB8EE91CF7 /* Sources */,
 				9DC0005C2616B8FD8C6345A3 /* Frameworks */,
 				3E2787E38688F652FA56D637 /* Resources */,
+				701E54AD5FA3501942817864 /* Install Release to /Applications/PulseLab.app */,
 			);
 			buildRules = (
 			);
@@ -320,6 +325,28 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		701E54AD5FA3501942817864 /* Install Release to /Applications/PulseLab.app */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Install Release to /Applications/PulseLab.app";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"$CONFIGURATION\" = \"Release\" ]; then\n  SRC=\"${BUILT_PRODUCTS_DIR}/${FULL_PRODUCT_NAME}\"\n  DST=\"/Applications/PulseLab.app\"\n  if [ -d \"$SRC\" ]; then\n    rm -rf \"$DST\"\n    cp -R \"$SRC\" \"$DST\"\n    codesign --force --deep --sign - \"$DST\" >/dev/null 2>&1 || true\n    echo \"Updated $DST\"\n  fi\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		B13F1B339DA8F37C35B2B7EA /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -328,6 +355,7 @@
 				A66D07B4CC7CCB46E80E52FB /* PulseLabApp.swift in Sources */,
 				07A8073F49A0B34E15DE3615 /* PulseLabStore.swift in Sources */,
 				A3FDB44C22D89CD90CB18A60 /* HealthKitImporter.swift in Sources */,
+				7CF0AC0DA988599985B0D4FE /* OneShotLocationFetcher.swift in Sources */,
 				FCD1DA960C5CF95101249B37 /* WatchConnectivityReceiver.swift in Sources */,
 				DB9E348E0A207F63D2A7C68B /* AIBridgeView.swift in Sources */,
 				BE52705778552FFB35E76480 /* ComparisonsView.swift in Sources */,
@@ -352,6 +380,7 @@
 				6A43DEBF49BC69857D9CCAAD /* PulseLabApp.swift in Sources */,
 				7DABC8327FD6733C8991B579 /* PulseLabStore.swift in Sources */,
 				2F869D2BF153D16CCDD1339C /* HealthKitImporter.swift in Sources */,
+				7E177F483DBC7B1F790EC477 /* OneShotLocationFetcher.swift in Sources */,
 				AEDB59861F9D9B911DB6EA65 /* WatchConnectivityReceiver.swift in Sources */,
 				BF117EF1FE088D5D4895B45C /* AIBridgeView.swift in Sources */,
 				4AD9ABC0D6175B62F7EB21CA /* ComparisonsView.swift in Sources */,
@@ -425,8 +454,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV и сон для расчёта спортивной аналитики.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV, сон и профиль тела для расчёта спортивной аналитики.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PulseLab сохраняет записанные тренировки в Apple Health.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PulseLab использует местоположение для прогноза погоды и скольжения лыж в твоём текущем городе.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "PulseLab использует локальную сеть и Peer-to-Peer Wi-Fi для прямой синхронизации тренировок между iPhone и Mac.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -449,8 +479,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV и сон для расчёта спортивной аналитики.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "PulseLab читает тренировки, GPS-маршруты, пульс, плавание, HRV, сон и профиль тела для расчёта спортивной аналитики.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "PulseLab сохраняет записанные тренировки в Apple Health.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "PulseLab использует местоположение для прогноза погоды и скольжения лыж в твоём текущем городе.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "PulseLab использует локальную сеть и Peer-to-Peer Wi-Fi для прямой синхронизации тренировок между iPhone и Mac.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -469,6 +500,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;
@@ -486,6 +518,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PulseLabApp/Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PulseLab;

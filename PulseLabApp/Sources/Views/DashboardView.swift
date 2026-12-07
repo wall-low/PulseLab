@@ -156,25 +156,55 @@ public struct WorkoutRowView: View {
 
             Spacer()
 
-            VStack(alignment: .trailing, spacing: 3) {
-                if let dist = workout.distanceMeters, dist > 0 {
-                    Text(String(format: "%.2f км", dist / 1000.0))
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack(spacing: 6) {
+                    if let dist = workout.distanceMeters, dist > 0 {
+                        Text(String(format: "%.2f км", dist / 1000.0))
+                            .font(.subheadline.weight(.bold))
+                            .monospacedDigit()
+                    }
+                    if let speedLabel = quickSpeedOrPace {
+                        Text(speedLabel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(workout.sportType.tintColor)
+                            .monospacedDigit()
+                    }
                 }
                 HStack(spacing: 8) {
                     Text(WorkoutExporters.formatDuration(workout.durationSec))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                    if let gain = workout.elevationGainMeters, gain >= 15 {
+                        Text(String(format: "+%.0fм", gain))
+                            .font(.caption)
+                            .foregroundStyle(.teal)
+                            .monospacedDigit()
+                    }
                     if let hr = workout.avgHeartRate {
                         Text(String(format: "%.0f уд", hr))
                             .font(.caption)
                             .foregroundStyle(.red)
+                            .monospacedDigit()
                     }
                 }
             }
         }
         .padding(12)
         .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var quickSpeedOrPace: String? {
+        guard let dist = workout.distanceMeters, dist >= 300 else { return nil }
+        let dur = workout.movingDurationSec ?? workout.durationSec
+        guard dur >= 60 else { return nil }
+        if workout.sportType == .running {
+            let secPerKm = Int(((dur / dist) * 1000.0).rounded())
+            return String(format: "%d:%02d/км", secPerKm / 60, secPerKm % 60)
+        }
+        if workout.sportType.isSki || workout.sportType == .cycling {
+            return String(format: "%.1f км/ч", (dist / dur) * 3.6)
+        }
+        return nil
     }
 }

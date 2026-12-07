@@ -64,7 +64,7 @@ public enum AnalysisOrchestrator {
                 workout.trimp = computedTrimp
             }
 
-            // 2. Лыжный анализ
+            // 2. Лыжный анализ (полный по GPS или базовый по дистанции/пульсу, если GPS-трек не записан)
             if workout.sportType.isSki {
                 if let gps = track?.gpsPoints, gps.count >= 2,
                    let skiResult = SkiEngine.analyze(workoutID: id, gpsPoints: gps, hrPoints: hrPoints, events: events) {
@@ -77,6 +77,23 @@ public enum AnalysisOrchestrator {
                     workout.calcVersion = AlgorithmVersion.ski
                     try repository.replaceSegments(workoutID: id, segments: skiResult.segments)
                     try repository.saveSkiMetrics(skiResult.metrics)
+                } else if let dist = workout.distanceMeters, dist >= 500, workout.durationSec >= 120 {
+                    let activeDur = workout.movingDurationSec ?? workout.durationSec
+                    let avgSpeed = dist / max(1.0, activeDur)
+                    let sei: Double? = workout.avgHeartRate.flatMap { hr in
+                        hr > 40 ? (avgSpeed * 60.0) / hr : nil
+                    }
+                    let summaryMetrics = SkiMetrics(
+                        workoutID: id,
+                        avgSpeedMps: avgSpeed,
+                        maxSpeedMps: avgSpeed,
+                        gradeAdjustedSpeedMps: avgSpeed,
+                        sei: sei,
+                        calcVersion: AlgorithmVersion.ski
+                    )
+                    workout.calcVersion = AlgorithmVersion.ski
+                    try repository.replaceSegments(workoutID: id, segments: [])
+                    try repository.saveSkiMetrics(summaryMetrics)
                 } else {
                     try repository.clearSkiDerivedData(workoutID: id)
                 }
@@ -102,6 +119,13 @@ public enum AnalysisOrchestrator {
     }
 
     public static func recomputePerformanceHistory(repository: PulseLabRepository, through endDay: Date? = Date()) throws {
+        let initialWorkouts = try repository.fetchWorkouts(limit: 10_000)
+        // Автодосчёт базовых SkiMetrics для лыжных тренировок без кэша метрик (например, после синка или обновления движка)
+        for w in initialWorkouts where w.sportType.isSki && (w.distanceMeters ?? 0) >= 500 && w.durationSec >= 120 {
+            if (try? repository.fetchSkiMetrics(workoutID: w.id)) == nil {
+                try? analyzeWorkout(id: w.id, repository: repository)
+            }
+        }
         let workouts = try repository.fetchWorkouts(limit: 10_000)
         let biometrics = try repository.fetchDailyBiometrics(limitDays: 2_000)
         let series = PerformanceEngine.computeDailyPerformanceSeries(

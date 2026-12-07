@@ -349,7 +349,7 @@ public final class HealthKitImporter: @unchecked Sendable {
                         rpe: effortRPE,
                         poolLengthMeters: poolLen,
                         sourceApp: hk.sourceRevision.source.name,
-                        updatedAt: hk.endDate
+                        updatedAt: Date()
                     )
                     try repository.upsertWorkout(workout)
                     totalImported += 1
@@ -463,7 +463,7 @@ public final class HealthKitImporter: @unchecked Sendable {
             temperatureCelsius: hkWeatherTempC,
             poolLengthMeters: poolLen,
             sourceApp: hk.sourceRevision.source.name,
-            updatedAt: hk.endDate
+            updatedAt: Date()
         )
         try repository.upsertWorkout(workout)
 
@@ -498,11 +498,16 @@ public final class HealthKitImporter: @unchecked Sendable {
         // а ветер и свежий снег за 12 ч дополняем через Open-Meteo по GPS-координатам.
         if sport.isSki, (try? repository.fetchWorkoutWeather(workoutID: hk.uuid)) == nil {
             var resolvedWeather: WorkoutWeather?
-            if let firstGPS = gpsPoints.first,
+            let fallbackCoord = (try? repository.fetchAthleteProfile())?.preferredWeatherLocation.presetCoordinates
+                ?? SkiWeatherLocation.saratov.presetCoordinates
+            let weatherLat = gpsPoints.first?.latitude ?? fallbackCoord?.lat
+            let weatherLon = gpsPoints.first?.longitude ?? fallbackCoord?.lon
+
+            if let lat = weatherLat, let lon = weatherLon,
                var om = try? await OpenMeteoWeatherService.fetchWorkoutWeather(
                     workoutID: hk.uuid,
-                    latitude: firstGPS.latitude,
-                    longitude: firstGPS.longitude,
+                    latitude: lat,
+                    longitude: lon,
                     date: hk.startDate
                ) {
                 if let appleTemp = hkWeatherTempC { om.temperatureC = appleTemp }
@@ -558,6 +563,7 @@ public final class HealthKitImporter: @unchecked Sendable {
                         changed = true
                     }
                     if changed {
+                        saved.updatedAt = Date()
                         try? repository.upsertWorkout(saved)
                     }
                 }
@@ -628,13 +634,27 @@ public final class HealthKitImporter: @unchecked Sendable {
     /// Читает оценку усилия (1–10) по связанным семплам тренировки (iOS 18+ workoutEffortScore).
     private func fetchEffortScore(for workout: HKWorkout) async -> Int? {
         if #available(iOS 18.0, *) {
-            let pred = HKQuery.predicateForObjects(from: workout)
             let unit = HKUnit.appleEffortScore()
-            if let manual = (try? await fetchQuantitySamples(type: HKQuantityType(.workoutEffortScore), predicate: pred))?.last {
+            let relatedPred = HKQuery.predicateForWorkoutEffortSamplesRelated(workout: workout, activity: nil)
+            if let manual = (try? await fetchQuantitySamples(type: HKQuantityType(.workoutEffortScore), predicate: relatedPred))?.last {
                 let val = manual.quantity.doubleValue(for: unit)
                 if val >= 1 && val <= 10 { return Int(val.rounded()) }
             }
-            if let est = (try? await fetchQuantitySamples(type: HKQuantityType(.estimatedWorkoutEffortScore), predicate: pred))?.last {
+            if let est = (try? await fetchQuantitySamples(type: HKQuantityType(.estimatedWorkoutEffortScore), predicate: relatedPred))?.last {
+                let val = est.quantity.doubleValue(for: unit)
+                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+            }
+            // Запасной поиск по интервалу тренировки, если образец не связан через relationship
+            let timePred = HKQuery.predicateForSamples(
+                withStart: workout.startDate.addingTimeInterval(-60),
+                end: workout.endDate.addingTimeInterval(600),
+                options: []
+            )
+            if let manual = (try? await fetchQuantitySamples(type: HKQuantityType(.workoutEffortScore), predicate: timePred))?.last {
+                let val = manual.quantity.doubleValue(for: unit)
+                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+            }
+            if let est = (try? await fetchQuantitySamples(type: HKQuantityType(.estimatedWorkoutEffortScore), predicate: timePred))?.last {
                 let val = est.quantity.doubleValue(for: unit)
                 if val >= 1 && val <= 10 { return Int(val.rounded()) }
             }

@@ -10,7 +10,9 @@ public struct RecoveryView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
+                DailyRecommendationCard(recommendation: store.dailyRecommendation)
+
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 14)], spacing: 14) {
                     MetricCard(
                         title: "Восстановление",

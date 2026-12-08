@@ -30,6 +30,12 @@ public final class PulseLabStore {
     public var todayGlideForecast: GlideForecast?
     public var forecastLocationTitle: String = "Саратов"
     public var isLoadingForecast: Bool = false
+
+    public var weeklyZones7d: WeeklyZoneDistribution = .empty(days: 7)
+    public var weeklyZones28d: WeeklyZoneDistribution = .empty(days: 28)
+    public var perceivedLoad: PerceivedLoadInsight = .empty
+    public var dailyRecommendation: DailyTrainingRecommendation = .empty
+    public var runningAnalytics: RunningAnalyticsSummary = .empty
     #if os(iOS)
     private let locationFetcher = OneShotLocationFetcher()
     #endif
@@ -124,6 +130,53 @@ public final class PulseLabStore {
         dailyBiometrics = ((try? repository.fetchDailyBiometrics(limitDays: 1_825)) ?? []).reversed()
         profile = (try? repository.fetchAthleteProfile()) ?? AthleteProfile()
         weatherByWorkoutID = (try? repository.fetchAllWorkoutWeather()) ?? [:]
+
+        // Загружаем треки для последних 28 дней + последних 40 пробежек для расчёта зон и беговой аналитики
+        let cutoff28 = Calendar.current.date(byAdding: .day, value: -28, to: Date()) ?? .distantPast
+        var trackIDs = Set<UUID>()
+        for w in workouts where !w.isDeleted && w.startDate >= cutoff28 {
+            trackIDs.insert(w.id)
+        }
+        for w in workouts.filter({ !$0.isDeleted && $0.sportType == .running }).prefix(40) {
+            trackIDs.insert(w.id)
+        }
+        var tracksMap: [UUID: WorkoutTrack] = [:]
+        for id in trackIDs {
+            if let t = try? repository.fetchTrack(workoutID: id) {
+                tracksMap[id] = t
+            }
+        }
+
+        let z7 = TrainingInsightsEngine.computeZoneDistribution(
+            workouts: workouts,
+            tracksByWorkoutID: tracksMap,
+            profile: profile,
+            days: 7
+        )
+        let z28 = TrainingInsightsEngine.computeZoneDistribution(
+            workouts: workouts,
+            tracksByWorkoutID: tracksMap,
+            profile: profile,
+            days: 28
+        )
+        let pLoad = TrainingInsightsEngine.computePerceivedLoadInsight(workouts: workouts)
+        let rec = TrainingInsightsEngine.buildDailyRecommendation(
+            latestPerformance: dailyPerformance.last,
+            latestBiometrics: dailyBiometrics.last,
+            zone7d: z7,
+            perceivedLoad: pLoad,
+            profile: profile
+        )
+        let runSummary = TrainingInsightsEngine.analyzeRunning(
+            workouts: workouts,
+            tracksByWorkoutID: tracksMap
+        )
+
+        self.weeklyZones7d = z7
+        self.weeklyZones28d = z28
+        self.perceivedLoad = pLoad
+        self.dailyRecommendation = rec
+        self.runningAnalytics = runSummary
     }
 
     public func weather(for workoutID: UUID) -> WorkoutWeather? {
@@ -226,6 +279,9 @@ public final class PulseLabStore {
         profile.updatedAt = Date()
         do {
             try repository.saveAthleteProfile(profile)
+            #if os(iOS)
+            watchReceiver?.pushHRProfileToWatch(maxHR: profile.maxHeartRate, restingHR: profile.restingHeartRate)
+            #endif
             for w in workouts {
                 try AnalysisOrchestrator.analyzeWorkout(id: w.id, repository: repository)
             }

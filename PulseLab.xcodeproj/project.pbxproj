@@ -33,6 +33,8 @@
 		EDF44C9E56A8B47E358EEDB3 /* RecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */; };
 		A97C9C54B9B8CB07E745FECE /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C225EEA6DBE63852074099 /* RootView.swift */; };
 		C0F20ED9F526EA99EDC72D1B /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C225EEA6DBE63852074099 /* RootView.swift */; };
+		C5D0BA554DF40C2E85C6B5EB /* RunningAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0CEFEFB9AA0EFA5A9C25EEA /* RunningAnalyticsView.swift */; };
+		D915BBAB14475CFDB6F5584D /* RunningAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0CEFEFB9AA0EFA5A9C25EEA /* RunningAnalyticsView.swift */; };
 		BC7C2991BD8A28A3BCFCC7D0 /* SettingsSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */; };
 		B17215C0E9499808A3FF21B5 /* SettingsSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */; };
 		D827236AC920225F42B4AB7F /* SkiAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD8AAC11C6236012F00571B5 /* SkiAnalyticsView.swift */; };
@@ -98,6 +100,7 @@
 		98D968B3F111573308A2E22A /* LongTermProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LongTermProgressView.swift"; path = "PulseLabApp/Sources/Views/LongTermProgressView.swift"; sourceTree = SOURCE_ROOT; };
 		CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecoveryView.swift"; path = "PulseLabApp/Sources/Views/RecoveryView.swift"; sourceTree = SOURCE_ROOT; };
 		22C225EEA6DBE63852074099 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootView.swift"; path = "PulseLabApp/Sources/Views/RootView.swift"; sourceTree = SOURCE_ROOT; };
+		E0CEFEFB9AA0EFA5A9C25EEA /* RunningAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RunningAnalyticsView.swift"; path = "PulseLabApp/Sources/Views/RunningAnalyticsView.swift"; sourceTree = SOURCE_ROOT; };
 		DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsSyncView.swift"; path = "PulseLabApp/Sources/Views/SettingsSyncView.swift"; sourceTree = SOURCE_ROOT; };
 		DD8AAC11C6236012F00571B5 /* SkiAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SkiAnalyticsView.swift"; path = "PulseLabApp/Sources/Views/SkiAnalyticsView.swift"; sourceTree = SOURCE_ROOT; };
 		6CD7CE258CB180CBBA7F0D40 /* SwimAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SwimAnalyticsView.swift"; path = "PulseLabApp/Sources/Views/SwimAnalyticsView.swift"; sourceTree = SOURCE_ROOT; };
@@ -165,6 +168,7 @@
 				98D968B3F111573308A2E22A /* LongTermProgressView.swift */,
 				CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */,
 				22C225EEA6DBE63852074099 /* RootView.swift */,
+				E0CEFEFB9AA0EFA5A9C25EEA /* RunningAnalyticsView.swift */,
 				DA5FBB18317F0D9FACB1FF54 /* SettingsSyncView.swift */,
 				DD8AAC11C6236012F00571B5 /* SkiAnalyticsView.swift */,
 				6CD7CE258CB180CBBA7F0D40 /* SwimAnalyticsView.swift */,
@@ -365,6 +369,7 @@
 				CC72CB19DA7DAADCA95FCA16 /* LongTermProgressView.swift in Sources */,
 				FB3A9727810F76603E3EA7E0 /* RecoveryView.swift in Sources */,
 				A97C9C54B9B8CB07E745FECE /* RootView.swift in Sources */,
+				C5D0BA554DF40C2E85C6B5EB /* RunningAnalyticsView.swift in Sources */,
 				BC7C2991BD8A28A3BCFCC7D0 /* SettingsSyncView.swift in Sources */,
 				D827236AC920225F42B4AB7F /* SkiAnalyticsView.swift in Sources */,
 				CDAD5CB321C3A844937F37DD /* SwimAnalyticsView.swift in Sources */,
@@ -390,6 +395,7 @@
 				550768C14E528E28ABFB80CE /* LongTermProgressView.swift in Sources */,
 				EDF44C9E56A8B47E358EEDB3 /* RecoveryView.swift in Sources */,
 				C0F20ED9F526EA99EDC72D1B /* RootView.swift in Sources */,
+				D915BBAB14475CFDB6F5584D /* RunningAnalyticsView.swift in Sources */,
 				B17215C0E9499808A3FF21B5 /* SettingsSyncView.swift in Sources */,
 				40E884C93ACACD692D642153 /* SkiAnalyticsView.swift in Sources */,
 				B730AB488DB6B367BB02D503 /* SwimAnalyticsView.swift in Sources */,

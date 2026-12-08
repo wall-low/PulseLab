@@ -127,6 +127,19 @@ public struct WorkoutDetailView: View {
 
                 // 5. Лыжный разбор: полоса рельефа + метрики + сплиты по км
                 if let ski = skiMetrics {
+                    if ski.isEstimatedWithoutGPS {
+                        HStack(spacing: 8) {
+                            Image(systemName: "info.circle.fill")
+                                .foregroundStyle(.cyan)
+                            Text("Оценка без GPS-трека: скорость и SEI рассчитаны по общей дистанции и пульсу (без поправки на рельеф).")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.cyan.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
                     if !segments.isEmpty {
                         TerrainBreakdownCard(segments: segments, ski: ski)
                     }

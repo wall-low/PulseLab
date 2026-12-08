@@ -3,6 +3,7 @@ import PulseLabCore
 
 struct SkiSummaryView: View {
     @Bindable var manager: SkiWorkoutManager
+    @State private var selectedRPE: Int = 6
 
     var body: some View {
         ScrollView {
@@ -22,7 +23,27 @@ struct SkiSummaryView: View {
                     row("Ритм (эксп.)", String(format: "%.0f цикл/мин", motion.avgCadencePerMin))
                 }
 
+                Divider()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Тяжесть (RPE)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(selectedRPE) / 10")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(selectedRPE >= 8 ? .red : (selectedRPE >= 5 ? .orange : .green))
+                    }
+                    HStack(spacing: 8) {
+                        Button("–") { if selectedRPE > 1 { selectedRPE -= 1 } }
+                            .buttonStyle(.bordered)
+                        Button("+") { if selectedRPE < 10 { selectedRPE += 1 } }
+                            .buttonStyle(.bordered)
+                    }
+                }
+
                 Button("Готово") {
+                    manager.submitPostWorkoutRPE(selectedRPE)
                     manager.showSummary = false
                 }
                 .buttonStyle(.borderedProminent)

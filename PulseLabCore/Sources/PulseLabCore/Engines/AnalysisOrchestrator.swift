@@ -86,9 +86,10 @@ public enum AnalysisOrchestrator {
                     let summaryMetrics = SkiMetrics(
                         workoutID: id,
                         avgSpeedMps: avgSpeed,
-                        maxSpeedMps: avgSpeed,
+                        maxSpeedMps: 0,
                         gradeAdjustedSpeedMps: avgSpeed,
                         sei: sei,
+                        isEstimatedWithoutGPS: true,
                         calcVersion: AlgorithmVersion.ski
                     )
                     workout.calcVersion = AlgorithmVersion.ski

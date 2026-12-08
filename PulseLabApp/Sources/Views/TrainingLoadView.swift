@@ -4,8 +4,12 @@ import PulseLabCore
 
 public struct TrainingLoadView: View {
     let store: PulseLabStore
+    @State private var zoneWindowDays: Int = 7
 
     private var latest: DailyPerformance? { store.dailyPerformance.last }
+    private var activeZones: WeeklyZoneDistribution {
+        zoneWindowDays == 7 ? store.weeklyZones7d : store.weeklyZones28d
+    }
 
     private var recentWalking7d: (km: Double, hours: Double, count: Int) {
         let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? .distantPast
@@ -67,6 +71,51 @@ public struct TrainingLoadView: View {
                         systemImage: "flame.fill",
                         tint: .orange
                     )
+                }
+
+                // Недельная пирамида пульсовых зон Z1–Z5 + баланс 80/20
+                Picker("Период зон", selection: $zoneWindowDays) {
+                    Text("7 дней").tag(7)
+                    Text("28 дней").tag(28)
+                }
+                .pickerStyle(.segmented)
+
+                WeeklyZoneBalanceCard(distribution: activeZones, compact: false)
+
+                // Субъективная тяжесть (RPE 1–10 с Apple Watch) vs Пульсовая нагрузка (TRIMP)
+                let pLoad = store.perceivedLoad
+                if pLoad.workoutCount > 0 {
+                    let tone: Color = pLoad.status == .elevatedFatigue ? .orange : (pLoad.status == .fresh ? .green : .blue)
+                    SectionCard(title: "Пульс vs Ощущения (RPE)", subtitle: pLoad.headline) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 12) {
+                                if let avgRPE = pLoad.avgRPE {
+                                    Text(String(format: "Средний RPE: %.1f / 10", avgRPE))
+                                        .font(.subheadline.weight(.bold))
+                                        .foregroundStyle(tone)
+                                }
+                                Spacer()
+                                Text("\(pLoad.workoutCount) трен. с оценкой")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if pLoad.recentPoints.count >= 2 {
+                                Chart(pLoad.recentPoints) { pt in
+                                    BarMark(
+                                        x: .value("Дата", pt.date, unit: .day),
+                                        y: .value("RPE", pt.rpe)
+                                    )
+                                    .foregroundStyle(pt.rpe >= 7 ? Color.orange.gradient : Color.blue.gradient)
+                                    .cornerRadius(4)
+                                }
+                                .chartYScale(domain: 0...10)
+                                .frame(height: 120)
+                            }
+                            Text(pLoad.detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
 
                 // Отдельная компактная карточка для повседневной ходьбы (не влияет на ATL/CTL)

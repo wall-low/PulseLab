@@ -31,7 +31,28 @@ public final class WatchConnectivityReceiver: NSObject, WCSessionDelegate, @unch
         WCSession.default.activate()
     }
 
+    public func pushHRProfileToWatch(maxHR: Double, restingHR: Double) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        try? WCSession.default.updateApplicationContext([
+            "hrMax": maxHR,
+            "hrRest": restingHR
+        ])
+    }
+
     public func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        if (userInfo["type"] as? String) == "watch_workout_rpe",
+           let rpe = userInfo["rpe"] as? Int, rpe >= 1, rpe <= 10 {
+            if let latestSki = (try? repository.fetchWorkouts(limit: 10))?.first(where: { $0.sportType.isSki && !$0.isDeleted }) {
+                var updated = latestSki
+                updated.rpe = rpe
+                updated.userUpdatedAt = Date()
+                updated.updatedAt = Date()
+                try? repository.upsertWorkout(updated)
+                onWorkoutMetadataReceived?()
+            }
+            return
+        }
+
         guard let workoutIDStr = userInfo["workout_id"] as? String,
               let workoutID = UUID(uuidString: workoutIDStr) else {
             return

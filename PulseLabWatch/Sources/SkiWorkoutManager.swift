@@ -201,14 +201,30 @@ public final class SkiWorkoutManager: NSObject {
     }
 
     public var heartRateZone: Int {
-        // Зоны по резерву пульса (метод Карвонена, HRmax 198 / HRrest 59)
-        let hrr = (heartRateBpm - 59.0) / (198.0 - 59.0)
+        // Зоны по резерву пульса (метод Карвонена, синхронизируются с настройками iPhone)
+        let hrMax = UserDefaults.standard.double(forKey: "watch_hr_max")
+        let hrRest = UserDefaults.standard.double(forKey: "watch_hr_rest")
+        let effectiveMax = hrMax >= 120 ? hrMax : 198.0
+        let effectiveRest = hrRest >= 35 ? hrRest : 59.0
+        let reserve = max(20.0, effectiveMax - effectiveRest)
+        let hrr = (heartRateBpm - effectiveRest) / reserve
         switch hrr {
         case ..<0.60: return 1
         case 0.60..<0.70: return 2
         case 0.70..<0.80: return 3
         case 0.80..<0.90: return 4
         default: return 5
+        }
+    }
+
+    public func submitPostWorkoutRPE(_ rpe: Int) {
+        guard rpe >= 1 && rpe <= 10 else { return }
+        if WCSession.default.activationState == .activated {
+            WCSession.default.transferUserInfo([
+                "type": "watch_workout_rpe",
+                "rpe": rpe,
+                "timestamp": Date().timeIntervalSince1970
+            ])
         }
     }
 
@@ -476,6 +492,15 @@ extension SkiWorkoutManager: WCSessionDelegate {
             Task { @MainActor in
                 self.flushPendingTransfers()
             }
+        }
+    }
+
+    nonisolated public func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        if let hrMax = applicationContext["hrMax"] as? Double, hrMax >= 120 {
+            UserDefaults.standard.set(hrMax, forKey: "watch_hr_max")
+        }
+        if let hrRest = applicationContext["hrRest"] as? Double, hrRest >= 35 {
+            UserDefaults.standard.set(hrRest, forKey: "watch_hr_rest")
         }
     }
 }

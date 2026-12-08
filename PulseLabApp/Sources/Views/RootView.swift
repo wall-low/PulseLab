@@ -1,14 +1,15 @@
 import SwiftUI
 
 public enum SidebarTab: String, CaseIterable, Identifiable {
-    case dashboard = "Обзор"
+    case dashboard = "Сводка"
     case ski = "Лыжи"
-    case progress = "Прогресс"
+    case running = "Бег"
     case swim = "Плавание"
-    case recovery = "Восстановление"
     case load = "Нагрузка"
-    case history = "История"
+    case recovery = "Восстановление"
+    case progress = "Прогресс"
     case comparisons = "Сравнение"
+    case history = "История"
     case ai = "AI-аналитика"
     case settings = "Настройки"
 
@@ -18,10 +19,11 @@ public enum SidebarTab: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: return "square.grid.2x2.fill"
         case .ski: return "figure.skiing.crosscountry"
+        case .running: return "figure.run"
         case .progress: return "chart.line.uptrend.xyaxis"
         case .swim: return "figure.pool.swim"
         case .recovery: return "heart.circle.fill"
-        case .load: return "chart.xyaxis.line"
+        case .load: return "flame.fill"
         case .history: return "clock.arrow.circlepath"
         case .comparisons: return "arrow.left.arrow.right"
         case .ai: return "sparkles"
@@ -39,20 +41,20 @@ public struct RootView: View {
         Group {
             #if os(iOS)
             TabView(selection: Binding(
-                get: { selectedTab ?? .ski },
+                get: { selectedTab ?? .dashboard },
                 set: { selectedTab = $0 }
             )) {
+                NavigationStack { DashboardView(store: store) }
+                    .tabItem { Label("Сводка", systemImage: "square.grid.2x2.fill") }
+                    .tag(SidebarTab.dashboard)
+
                 NavigationStack { SkiAnalyticsView(store: store) }
                     .tabItem { Label("Лыжи", systemImage: "figure.skiing.crosscountry") }
                     .tag(SidebarTab.ski)
 
-                NavigationStack { LongTermProgressView(store: store) }
-                    .tabItem { Label("Прогресс", systemImage: "chart.line.uptrend.xyaxis") }
-                    .tag(SidebarTab.progress)
-
-                NavigationStack { TrainingLoadView(store: store) }
-                    .tabItem { Label("Нагрузка", systemImage: "flame.fill") }
-                    .tag(SidebarTab.load)
+                NavigationStack { RunningAnalyticsView(store: store) }
+                    .tabItem { Label("Бег", systemImage: "figure.run") }
+                    .tag(SidebarTab.running)
 
                 NavigationStack { HistoryView(store: store) }
                     .tabItem { Label("История", systemImage: "clock.arrow.circlepath") }
@@ -72,7 +74,7 @@ public struct RootView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 220)
             } detail: {
                 NavigationStack {
-                    detailView(for: selectedTab ?? .ski)
+                    detailView(for: selectedTab ?? .dashboard)
                 }
             }
             #endif
@@ -114,6 +116,7 @@ public struct RootView: View {
         switch tab {
         case .dashboard: DashboardView(store: store)
         case .ski: SkiAnalyticsView(store: store)
+        case .running: RunningAnalyticsView(store: store)
         case .progress: LongTermProgressView(store: store)
         case .swim: SwimAnalyticsView(store: store)
         case .recovery: RecoveryView(store: store)

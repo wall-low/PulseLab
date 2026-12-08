@@ -141,6 +141,7 @@ public struct SkiMetrics: Codable, Equatable, Sendable {
     public var speedStabilityCVPercent: Double?
     public var lateFadePercent: Double?
     public var splits: [SkiSplit]
+    public var isEstimatedWithoutGPS: Bool
     public var calcVersion: String
 
     public init(
@@ -156,6 +157,7 @@ public struct SkiMetrics: Codable, Equatable, Sendable {
         speedStabilityCVPercent: Double? = nil,
         lateFadePercent: Double? = nil,
         splits: [SkiSplit] = [],
+        isEstimatedWithoutGPS: Bool = false,
         calcVersion: String = AlgorithmVersion.ski
     ) {
         self.workoutID = workoutID
@@ -170,7 +172,26 @@ public struct SkiMetrics: Codable, Equatable, Sendable {
         self.speedStabilityCVPercent = speedStabilityCVPercent
         self.lateFadePercent = lateFadePercent
         self.splits = splits
+        self.isEstimatedWithoutGPS = isEstimatedWithoutGPS
         self.calcVersion = calcVersion
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.workoutID = try c.decode(UUID.self, forKey: .workoutID)
+        self.avgSpeedMps = try c.decode(Double.self, forKey: .avgSpeedMps)
+        self.maxSpeedMps = try c.decode(Double.self, forKey: .maxSpeedMps)
+        self.gradeAdjustedSpeedMps = try c.decode(Double.self, forKey: .gradeAdjustedSpeedMps)
+        self.sei = try c.decodeIfPresent(Double.self, forKey: .sei)
+        self.climbAvgSpeedMps = try c.decodeIfPresent(Double.self, forKey: .climbAvgSpeedMps)
+        self.flatAvgSpeedMps = try c.decodeIfPresent(Double.self, forKey: .flatAvgSpeedMps)
+        self.descentAvgSpeedMps = try c.decodeIfPresent(Double.self, forKey: .descentAvgSpeedMps)
+        self.cardiovascularDriftPercent = try c.decodeIfPresent(Double.self, forKey: .cardiovascularDriftPercent)
+        self.speedStabilityCVPercent = try c.decodeIfPresent(Double.self, forKey: .speedStabilityCVPercent)
+        self.lateFadePercent = try c.decodeIfPresent(Double.self, forKey: .lateFadePercent)
+        self.splits = try c.decodeIfPresent([SkiSplit].self, forKey: .splits) ?? []
+        self.isEstimatedWithoutGPS = try c.decodeIfPresent(Bool.self, forKey: .isEstimatedWithoutGPS) ?? false
+        self.calcVersion = try c.decodeIfPresent(String.self, forKey: .calcVersion) ?? AlgorithmVersion.ski
     }
 }
 

@@ -200,7 +200,8 @@ public struct SkiAnalyticsView: View {
         }
         #if os(iOS)
         .refreshable {
-            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: true)
+            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: !store.isGarminConnected)
+            await store.autoSyncGarminIfConnected(force: true)
         }
         #endif
         .navigationTitle("Лыжи – Ski Engine")

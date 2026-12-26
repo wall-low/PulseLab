@@ -116,10 +116,18 @@ struct PulseLabMCPServer {
             ],
             [
                 "name": "get_biometrics_history",
-                "description": "История восстановления из Apple Health: HRV (SDNN), пульс покоя, сон, VO2 Max.",
+                "description": "История восстановления из Apple Health: HRV (RMSSD/SDNN), пульс покоя, сон, температура запястья, дыхание, VO2 Max.",
                 "inputSchema": [
                     "type": "object",
                     "properties": ["days": ["type": "integer", "description": "Количество дней (по умолчанию 30)"]]
+                ]
+            ],
+            [
+                "name": "get_ecg_recordings",
+                "description": "Записи ЭКГ Apple Watch (Lead I): дата, классификация, средний пульс, R-R интервалы (RMSSD/SDNN/нерегулярные удары) и готовый спортивный контекст.",
+                "inputSchema": [
+                    "type": "object",
+                    "properties": ["limit": ["type": "integer", "description": "Количество записей (по умолчанию 10)"]]
                 ]
             ],
             [
@@ -180,6 +188,11 @@ struct PulseLabMCPServer {
             case "get_biometrics_history":
                 let days = args["days"] as? Int ?? 30
                 let items = try repo.fetchDailyBiometrics(limitDays: days)
+                return String(data: try encoder.encode(items), encoding: .utf8) ?? "[]"
+
+            case "get_ecg_recordings":
+                let limit = args["limit"] as? Int ?? 10
+                let items = try repo.fetchECGRecordings(limit: limit, includeVoltage: false)
                 return String(data: try encoder.encode(items), encoding: .utf8) ?? "[]"
 
             case "compare_periods":

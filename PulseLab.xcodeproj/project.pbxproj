@@ -25,6 +25,8 @@
 		CA4E298C1E1D00DDC9634C47 /* MetricCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F61A9CC4A01E807ECFC16A /* MetricCard.swift */; };
 		65C994C6F96152432800D53C /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAA59D424489A06B21F3FDC /* DashboardView.swift */; };
 		81BDE5CC75DEE02674932A96 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CAA59D424489A06B21F3FDC /* DashboardView.swift */; };
+		8909258320DC84793F0616BE /* ECGExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E74FE3BE889F8B8D17D92637 /* ECGExportView.swift */; };
+		DCB1AF8B346F11BAE0653512 /* ECGExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E74FE3BE889F8B8D17D92637 /* ECGExportView.swift */; };
 		46792501FF0235CB2EB1E83B /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F810164C06B7E872D4EDCC /* HistoryView.swift */; };
 		C106E073B0E6524D05D1A610 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F810164C06B7E872D4EDCC /* HistoryView.swift */; };
 		CC72CB19DA7DAADCA95FCA16 /* LongTermProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98D968B3F111573308A2E22A /* LongTermProgressView.swift */; };
@@ -96,6 +98,7 @@
 		9C783F630F350C7673275C00 /* ComparisonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ComparisonsView.swift"; path = "PulseLabApp/Sources/Views/ComparisonsView.swift"; sourceTree = SOURCE_ROOT; };
 		38F61A9CC4A01E807ECFC16A /* MetricCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MetricCard.swift"; path = "PulseLabApp/Sources/Views/Components/MetricCard.swift"; sourceTree = SOURCE_ROOT; };
 		9CAA59D424489A06B21F3FDC /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DashboardView.swift"; path = "PulseLabApp/Sources/Views/DashboardView.swift"; sourceTree = SOURCE_ROOT; };
+		E74FE3BE889F8B8D17D92637 /* ECGExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ECGExportView.swift"; path = "PulseLabApp/Sources/Views/ECGExportView.swift"; sourceTree = SOURCE_ROOT; };
 		B6F810164C06B7E872D4EDCC /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HistoryView.swift"; path = "PulseLabApp/Sources/Views/HistoryView.swift"; sourceTree = SOURCE_ROOT; };
 		98D968B3F111573308A2E22A /* LongTermProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LongTermProgressView.swift"; path = "PulseLabApp/Sources/Views/LongTermProgressView.swift"; sourceTree = SOURCE_ROOT; };
 		CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecoveryView.swift"; path = "PulseLabApp/Sources/Views/RecoveryView.swift"; sourceTree = SOURCE_ROOT; };
@@ -164,6 +167,7 @@
 				9C783F630F350C7673275C00 /* ComparisonsView.swift */,
 				38F61A9CC4A01E807ECFC16A /* MetricCard.swift */,
 				9CAA59D424489A06B21F3FDC /* DashboardView.swift */,
+				E74FE3BE889F8B8D17D92637 /* ECGExportView.swift */,
 				B6F810164C06B7E872D4EDCC /* HistoryView.swift */,
 				98D968B3F111573308A2E22A /* LongTermProgressView.swift */,
 				CCC7F92BAD36C0F62EA04D2E /* RecoveryView.swift */,
@@ -365,6 +369,7 @@
 				BE52705778552FFB35E76480 /* ComparisonsView.swift in Sources */,
 				42A456E706B3406BC168385C /* MetricCard.swift in Sources */,
 				65C994C6F96152432800D53C /* DashboardView.swift in Sources */,
+				8909258320DC84793F0616BE /* ECGExportView.swift in Sources */,
 				46792501FF0235CB2EB1E83B /* HistoryView.swift in Sources */,
 				CC72CB19DA7DAADCA95FCA16 /* LongTermProgressView.swift in Sources */,
 				FB3A9727810F76603E3EA7E0 /* RecoveryView.swift in Sources */,
@@ -391,6 +396,7 @@
 				4AD9ABC0D6175B62F7EB21CA /* ComparisonsView.swift in Sources */,
 				CA4E298C1E1D00DDC9634C47 /* MetricCard.swift in Sources */,
 				81BDE5CC75DEE02674932A96 /* DashboardView.swift in Sources */,
+				DCB1AF8B346F11BAE0653512 /* ECGExportView.swift in Sources */,
 				C106E073B0E6524D05D1A610 /* HistoryView.swift in Sources */,
 				550768C14E528E28ABFB80CE /* LongTermProgressView.swift in Sources */,
 				EDF44C9E56A8B47E358EEDB3 /* RecoveryView.swift in Sources */,

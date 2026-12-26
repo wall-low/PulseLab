@@ -91,30 +91,87 @@ public struct WorkoutDetailView: View {
                         tint: workout.effectiveIncludeInTrainingLoad ? .orange : .gray
                     )
                     if let rpe = workout.rpe {
+                        let isEst = workout.rpeIsEstimated == true
                         MetricCard(
-                            title: "Тяжесть (RPE)",
+                            title: isEst ? "Тяжесть (Apple)" : "Тяжесть (RPE)",
                             value: "\(rpe) / 10",
-                            subtitle: rpeLabel(rpe),
-                            helpText: "Оценка тяжести тренировки (Effort Score 1–10) из Apple Watch / Здоровья.",
+                            subtitle: isEst ? "Расчёт Apple • \(rpeLabel(rpe))" : "Ручная • \(rpeLabel(rpe))",
+                            helpText: isEst
+                                ? "Автоматическая оценка Apple Watch (не используется в ручном sRPE)."
+                                : "Твоя ручная оценка тяжести (1–10) после тренировки.",
                             systemImage: "gauge.medium",
                             tint: rpe >= 8 ? .red : (rpe >= 5 ? .orange : .green)
                         )
                     }
+                    if let hrr = workout.heartRateRecovery1Min {
+                        MetricCard(
+                            title: "Сброс пульса (1м)",
+                            value: String(format: "-%.0f уд/мин", hrr),
+                            subtitle: "HRR за 1 минуту",
+                            helpText: "На сколько ударов упал пульс за первую минуту после финиша. Быстрое снижение – признак хорошей сердечной формы.",
+                            systemImage: "heart.text.square.fill",
+                            tint: .purple
+                        )
+                    }
                 }
 
-                // 3. Ленивая догрузка GPS/пульса для архивных тренировок
+                // Биомеханика бега + Pa:Hr дрейф (для длительных пробежек >= 35 мин)
+                if workout.sportType == .running {
+                    let hasBiomech = workout.avgRunningPowerWatts != nil || workout.avgGroundContactTimeMs != nil || workout.avgVerticalOscillationCm != nil || workout.avgStrideLengthM != nil
+                    let decoupling = TrainingInsightsEngine.computeRunningDecoupling(gpsPoints: gpsPoints, hrPoints: hrPoints)
+                    if hasBiomech || decoupling != nil {
+                        SectionCard(title: "Техника и устойчивость бега", subtitle: "Apple Watch + аэробный дрейф Pa:Hr") {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
+                                if let p = workout.avgRunningPowerWatts { miniStat("Мощность", String(format: "%.0f Вт", p)) }
+                                if let gct = workout.avgGroundContactTimeMs { miniStat("Контакт", String(format: "%.0f мс", gct)) }
+                                if let osc = workout.avgVerticalOscillationCm { miniStat("Колебания", String(format: "%.1f см", osc)) }
+                                if let st = workout.avgStrideLengthM { miniStat("Длина шага", String(format: "%.2f м", st)) }
+                                if let dec = decoupling {
+                                    miniStat("Дрейф Pa:Hr", String(format: "%+.1f%%", dec))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Ленивая догрузка GPS/пульса/кругов для архивных тренировок
                 #if os(iOS)
-                if gpsPoints.isEmpty && (workout.sportType.isSki || workout.sportType == .running || workout.sportType == .cycling) {
+                if (gpsPoints.isEmpty || hrPoints.isEmpty) && (workout.sportType.isSki || workout.sportType == .running || workout.sportType == .cycling) {
                     Button {
                         Task { await store.loadDetailedTrackFromHealthKit(workoutID: workout.id) }
                     } label: {
-                        Label(store.isBusy ? "Загрузка маршрута..." : "Загрузить карту, сплиты и зоны пульса", systemImage: "map.fill")
+                        Label(store.isBusy ? "Загрузка данных..." : "Загрузить пульс, круги и маршрут", systemImage: "arrow.down.circle.fill")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(store.isBusy)
                 }
                 #endif
+
+                // 3b. Круги и отрезки (Garmin / Apple Watch workoutEvents)
+                let lapEvents = events.filter { $0.eventType == .lap || $0.eventType == .segment }
+                if !lapEvents.isEmpty {
+                    LapEventsCard(
+                        events: lapEvents,
+                        hrPoints: hrPoints,
+                        gpsPoints: gpsPoints,
+                        isRunning: workout.sportType == .running
+                    )
+                }
+
+                // Подсказка для Garmin Connect, если GPS-маршрут не передаётся в Apple Health
+                if gpsPoints.isEmpty && workout.sourceApp.lowercased().contains("garmin") && (workout.sportType.isSki || workout.sportType == .running) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "info.circle.fill")
+                            .foregroundStyle(.orange)
+                        Text("Garmin Connect обычно не передаёт GPS-маршрут и точные по-километровые сплиты в Apple Health – доступны сводка, пульс и круги (если Garmin их сохранил). Для полных сплитов по каждому км нужен файл .FIT / .GPX из Garmin Connect.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
 
                 // 4. Цветные пульсовые зоны Z1–Z5 (Карвонен %HRR)
                 if zones.totalSec >= 30 {
@@ -275,8 +332,23 @@ public struct WorkoutDetailView: View {
                     }
                 }
 
-                // Компактный тумблер учёта в нагрузке
-                HStack {
+                // Ручная смена вида спорта (удобно для Garmin Connect) + тумблер учёта в нагрузке
+                VStack(spacing: 12) {
+                    Picker("Вид спорта", selection: Binding(
+                        get: { workout.sportType },
+                        set: { newSport in
+                            workout.sportType = newSport
+                            store.updateWorkoutMetadata(workout)
+                        }
+                    )) {
+                        ForEach(SportType.allCases, id: \.self) { sport in
+                            Text(sport.displayName).tag(sport)
+                        }
+                    }
+                    .font(.subheadline)
+
+                    Divider()
+
                     Toggle("Учитывать в тренировочной нагрузке", isOn: Binding(
                         get: { workout.effectiveIncludeInTrainingLoad },
                         set: { newVal in
@@ -570,5 +642,96 @@ private struct SplitsCard: View {
             return String(format: "%d:%02d", secPerKm / 60, secPerKm % 60)
         }
         return String(format: "%.1f км/ч", split.avgSpeedMps * 3.6)
+    }
+}
+
+// MARK: - Lap Events Card (Garmin / Apple Watch)
+
+private struct LapEventsCard: View {
+    let events: [WorkoutEvent]
+    let hrPoints: [HRPoint]
+    let gpsPoints: [GPSPoint]
+    let isRunning: Bool
+
+    var body: some View {
+        SectionCard(title: "Круги и отрезки (\(events.count))", subtitle: "По отметкам часов (Garmin / Apple Watch)") {
+            VStack(spacing: 6) {
+                HStack {
+                    Text("Круг").frame(width: 44, alignment: .leading)
+                    Text("Время").frame(width: 58, alignment: .leading)
+                    Text("Дист.").frame(width: 56, alignment: .trailing)
+                    Spacer()
+                    Text(isRunning ? "Темп" : "Скор.").frame(width: 62, alignment: .trailing)
+                    Text("Пульс").frame(width: 62, alignment: .trailing)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+                ForEach(Array(events.enumerated()), id: \.offset) { idx, ev in
+                    let dur = max(0, ev.endOffsetSec - ev.startOffsetSec)
+                    let lapHRs = hrPoints
+                        .filter { $0.offsetSec >= ev.startOffsetSec && $0.offsetSec <= ev.endOffsetSec && $0.bpm > 30 && $0.bpm < 240 }
+                        .map(\.bpm)
+                    let avgHR = lapHRs.isEmpty ? nil : lapHRs.reduce(0, +) / Double(lapHRs.count)
+                    let distM = lapDistanceMeters(from: ev.startOffsetSec, to: ev.endOffsetSec)
+
+                    HStack {
+                        Text("#\(idx + 1)")
+                            .font(.caption.weight(.bold))
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .leading)
+                        Text(WorkoutExporters.formatDuration(dur))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .frame(width: 58, alignment: .leading)
+                        Text(distM.map { String(format: "%.2f", $0 / 1000.0) } ?? "–")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .frame(width: 56, alignment: .trailing)
+                        Spacer()
+                        Text(speedOrPace(distM: distM, durSec: dur))
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .frame(width: 62, alignment: .trailing)
+                        Text(avgHR.map { String(format: "%.0f", $0) } ?? "–")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .monospacedDigit()
+                            .frame(width: 62, alignment: .trailing)
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+        }
+    }
+
+    private func lapDistanceMeters(from start: Double, to end: Double) -> Double? {
+        let pts = gpsPoints.filter { $0.offsetSec >= start && $0.offsetSec <= end }
+        guard pts.count >= 2 else { return nil }
+        var sum = 0.0
+        for i in 1..<pts.count {
+            let d = haversine(pts[i - 1], pts[i])
+            if d < 150 { sum += d }
+        }
+        return sum > 10 ? sum : nil
+    }
+
+    private func haversine(_ a: GPSPoint, _ b: GPSPoint) -> Double {
+        let r = 6_371_000.0
+        let dLat = (b.latitude - a.latitude) * .pi / 180.0
+        let dLon = (b.longitude - a.longitude) * .pi / 180.0
+        let h = sin(dLat / 2) * sin(dLat / 2) +
+            cos(a.latitude * .pi / 180.0) * cos(b.latitude * .pi / 180.0) *
+            sin(dLon / 2) * sin(dLon / 2)
+        return 2 * r * atan2(sqrt(h), sqrt(max(0, 1 - h)))
+    }
+
+    private func speedOrPace(distM: Double?, durSec: Double) -> String {
+        guard let d = distM, d >= 50, durSec >= 5 else { return "–" }
+        if isRunning {
+            let secPerKm = Int(((durSec / d) * 1000.0).rounded())
+            return String(format: "%d:%02d", secPerKm / 60, secPerKm % 60)
+        }
+        return String(format: "%.1f км/ч", (d / durSec) * 3.6)
     }
 }

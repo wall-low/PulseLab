@@ -1,7 +1,7 @@
 import Foundation
 
 public enum DatabaseMigrations {
-    public static let currentVersion = 4
+    public static let currentVersion = 5
 
     public static func migrate(_ db: SQLiteDatabase) throws {
         try db.execute("""
@@ -55,7 +55,45 @@ public enum DatabaseMigrations {
                     bindings: [.integer(4), .date(Date())]
                 )
             }
+            existingVersion = 4
         }
+
+        if existingVersion < 5 {
+            try db.transaction {
+                try applyV5(db)
+                try db.run(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?);",
+                    bindings: [.integer(5), .date(Date())]
+                )
+            }
+        }
+    }
+
+    private static func applyV5(_ db: SQLiteDatabase) throws {
+        try db.execute("""
+            ALTER TABLE workouts ADD COLUMN rpe_is_estimated INTEGER;
+            ALTER TABLE workouts ADD COLUMN hrr_1min REAL;
+            ALTER TABLE workouts ADD COLUMN run_power_w REAL;
+            ALTER TABLE workouts ADD COLUMN run_gct_ms REAL;
+            ALTER TABLE workouts ADD COLUMN run_vert_osc_cm REAL;
+            ALTER TABLE workouts ADD COLUMN run_stride_m REAL;
+            ALTER TABLE daily_biometrics ADD COLUMN hrv_rmssd_ms REAL;
+
+            CREATE TABLE IF NOT EXISTS ecg_recordings (
+                id TEXT PRIMARY KEY,
+                start_date REAL NOT NULL,
+                duration_sec REAL NOT NULL,
+                classification TEXT NOT NULL,
+                avg_hr REAL,
+                sampling_hz REAL NOT NULL,
+                symptoms_json TEXT,
+                voltage_lzfse BLOB,
+                rr_summary_json TEXT,
+                updated_at REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_ecg_start_date ON ecg_recordings(start_date DESC);
+            CREATE INDEX IF NOT EXISTS idx_ecg_updated_at ON ecg_recordings(updated_at);
+        """)
     }
 
     private static func applyV4(_ db: SQLiteDatabase) throws {

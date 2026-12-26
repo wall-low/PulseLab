@@ -130,6 +130,7 @@ public struct DailyBiometrics: Identifiable, Codable, Equatable, Sendable {
     public let dateKey: String
     public var restingHeartRateBpm: Double?
     public var hrvSDNNMs: Double?
+    public var hrvRMSSDMs: Double?
     public var sleepTotalMinutes: Double?
     public var sleepDeepMinutes: Double?
     public var sleepREMMinutes: Double?
@@ -143,6 +144,7 @@ public struct DailyBiometrics: Identifiable, Codable, Equatable, Sendable {
         dateKey: String,
         restingHeartRateBpm: Double? = nil,
         hrvSDNNMs: Double? = nil,
+        hrvRMSSDMs: Double? = nil,
         sleepTotalMinutes: Double? = nil,
         sleepDeepMinutes: Double? = nil,
         sleepREMMinutes: Double? = nil,
@@ -155,6 +157,7 @@ public struct DailyBiometrics: Identifiable, Codable, Equatable, Sendable {
         self.dateKey = dateKey
         self.restingHeartRateBpm = restingHeartRateBpm
         self.hrvSDNNMs = hrvSDNNMs
+        self.hrvRMSSDMs = hrvRMSSDMs
         self.sleepTotalMinutes = sleepTotalMinutes
         self.sleepDeepMinutes = sleepDeepMinutes
         self.sleepREMMinutes = sleepREMMinutes
@@ -163,6 +166,15 @@ public struct DailyBiometrics: Identifiable, Codable, Equatable, Sendable {
         self.vo2Max = vo2Max
         self.wristTempDeltaC = wristTempDeltaC
         self.updatedAt = updatedAt
+    }
+
+    /// Предпочитает нативный RMSSD (watchOS 27), при отсутствии использует SDNN.
+    public var effectiveHRVMs: Double? {
+        hrvRMSSDMs ?? hrvSDNNMs
+    }
+
+    public var usesRMSSD: Bool {
+        hrvRMSSDMs != nil
     }
 }
 

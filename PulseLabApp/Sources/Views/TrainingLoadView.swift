@@ -7,6 +7,7 @@ public struct TrainingLoadView: View {
     @State private var zoneWindowDays: Int = 7
 
     private var latest: DailyPerformance? { store.dailyPerformance.last }
+    private var latestBio: DailyBiometrics? { store.dailyBiometrics.last }
     private var activeZones: WeeklyZoneDistribution {
         zoneWindowDays == 7 ? store.weeklyZones7d : store.weeklyZones28d
     }
@@ -34,31 +35,32 @@ public struct TrainingLoadView: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                // Компактный визуальный индикатор баланса нагрузки (без стен текста)
-                let badge = loadBadge
-                SectionCard(title: "Баланс нагрузки", subtitle: nil) {
-                    HStack {
-                        Label(badge.title, systemImage: "bolt.circle.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(badge.color)
-                        Spacer()
-                        if let tsb = latest?.tsb {
-                            Text(String(format: "%+.1f", tsb))
-                                .font(.title3.weight(.bold))
-                                .monospacedDigit()
-                                .foregroundStyle(badge.color)
+                // Ночные показатели (Vitals Apple Watch: RMSSD/SDNN, RHR, температура запястья, дыхание)
+                if let bio = latestBio {
+                    SectionCard(
+                        title: "Ночные показатели (\(bio.dateKey))",
+                        subtitle: bio.usesRMSSD ? "Нативный RMSSD во сне (watchOS 27)" : "Показатели во сне (Apple Watch)"
+                    ) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], spacing: 10) {
+                            vitalTile(bio.usesRMSSD ? "HRV RMSSD" : "HRV SDNN", bio.effectiveHRVMs.map { String(format: "%.0f мс", $0) } ?? "–", .purple)
+                            vitalTile("Пульс покоя", bio.restingHeartRateBpm.map { String(format: "%.0f уд/мин", $0) } ?? "–", .red)
+                            vitalTile("Сон", bio.sleepTotalMinutes.map { String(format: "%.1f ч", $0 / 60.0) } ?? "–", .indigo)
+                            if let t = bio.wristTempDeltaC {
+                                vitalTile("Запястье", String(format: "%+.2f °C", t), t >= 0.45 ? .orange : .teal)
+                            }
+                            if let r = bio.respiratoryRate {
+                                vitalTile("Дыхание", String(format: "%.1f /мин", r), .cyan)
+                            }
                         }
                     }
-
-                    // Визуальная шкала баланса от -30 до +20 вокруг нуля
-                    TSBGaugeBar(tsb: latest?.tsb ?? 0)
                 }
 
+                // История расчётной нагрузки (без нормативных диагнозов)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
                     MetricCard(
                         title: "База (6 нед.)",
                         value: latest.map { String(format: "%.1f", $0.ctl) } ?? "–",
-                        subtitle: "CTL",
+                        subtitle: "CTL (сглаженный TRIMP)",
                         helpText: "Средняя ежедневная нагрузка за последние 6 недель (CTL). Показывает, к какому объёму организм уже привык.",
                         systemImage: "figure.strengthtraining.traditional",
                         tint: .blue
@@ -66,8 +68,8 @@ public struct TrainingLoadView: View {
                     MetricCard(
                         title: "Неделя (7 дн.)",
                         value: latest.map { String(format: "%.1f", $0.atl) } ?? "–",
-                        subtitle: "ATL",
-                        helpText: "Средняя нагрузка за последние 7 дней (ATL).",
+                        subtitle: latest.map { String(format: "ATL • TSB %+.1f", $0.tsb) } ?? "ATL",
+                        helpText: "Средняя нагрузка за последние 7 дней (ATL) и разница с 6-недельной базой (TSB).",
                         systemImage: "flame.fill",
                         tint: .orange
                     )
@@ -82,22 +84,24 @@ public struct TrainingLoadView: View {
 
                 WeeklyZoneBalanceCard(distribution: activeZones, compact: false)
 
-                // Субъективная тяжесть (RPE 1–10 с Apple Watch) vs Пульсовая нагрузка (TRIMP)
+                // Субъективная нагрузка (ручной sRPE) vs TRIMP + монотонность Фостера
                 let pLoad = store.perceivedLoad
-                if pLoad.workoutCount > 0 {
+                if pLoad.workoutCount > 0 || pLoad.estimatedCount > 0 {
                     let tone: Color = pLoad.status == .elevatedFatigue ? .orange : (pLoad.status == .fresh ? .green : .blue)
-                    SectionCard(title: "Пульс vs Ощущения (RPE)", subtitle: pLoad.headline) {
+                    SectionCard(title: "Ручной sRPE vs Пульс", subtitle: pLoad.headline) {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 12) {
                                 if let avgRPE = pLoad.avgRPE {
-                                    Text(String(format: "Средний RPE: %.1f / 10", avgRPE))
+                                    Text(String(format: "Ср. RPE: %.1f / 10 • 7д sRPE: %.0f", avgRPE, pLoad.weeklySessionRPE))
                                         .font(.subheadline.weight(.bold))
                                         .foregroundStyle(tone)
                                 }
                                 Spacer()
-                                Text("\(pLoad.workoutCount) трен. с оценкой")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                if let mono = pLoad.weeklyMonotony {
+                                    Text(String(format: "Монотонность: %.2f", mono))
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             if pLoad.recentPoints.count >= 2 {
                                 Chart(pLoad.recentPoints) { pt in
@@ -193,10 +197,21 @@ public struct TrainingLoadView: View {
         }
         #if os(iOS)
         .refreshable {
-            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: true)
+            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: !store.isGarminConnected)
+            await store.autoSyncGarminIfConnected(force: true)
         }
         #endif
-        .navigationTitle("Нагрузка")
+        .navigationTitle("Форма")
+    }
+
+    private func vitalTile(_ title: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(color)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

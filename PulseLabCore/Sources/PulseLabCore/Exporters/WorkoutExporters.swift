@@ -172,6 +172,109 @@ public enum WorkoutExporters {
         return out.joined(separator: "\n")
     }
 
+    /// Полный структурированный промпт для ИИ по записи ЭКГ Apple Watch (с профилем, R-R анализом и контекстом тренировок).
+    public static func exportECGForAI(
+        recording: ECGRecording,
+        profile: AthleteProfile,
+        recentWorkouts: [Workout],
+        recentBiometrics: [DailyBiometrics]
+    ) -> String {
+        let df = DateFormatter()
+        df.dateStyle = .medium
+        df.timeStyle = .short
+
+        let ageText = profile.ageYears.map { "\($0) лет" } ?? "не указан"
+        let sexText = profile.biologicalSex == .male ? "мужчина" : (profile.biologicalSex == .female ? "женщина" : "не указан")
+        let heightText = profile.heightCm.map { String(format: "%.0f см", $0) } ?? "–"
+        let weightText = profile.weightKg.map { String(format: "%.1f кг", $0) } ?? "–"
+
+        var out: [String] = [
+            "Ты спортивный физиолог и специалист по анализу ЭКГ у спортсменов.",
+            "ЗАДАЧА: Не ограничивайся шаблонной отпиской «обратитесь к врачу». Дай предметный, честный разбор по пунктам:",
+            "1) Оценка регулярности ритма и R-R интервалов (укладывается ли это в дыхательную синусовую аритмию / норму молодого спортсмена или есть подозрительные паузы / внеочередные удары).",
+            "2) Как эта запись соотносится с моей недавней тренировочной нагрузкой, сном и ночными показателями.",
+            "3) Что здесь выглядит как норма «спортивного сердца», а на какие конкретные детали стоит обратить внимание и какие именно обследования (12-канальное ЭКГ, ЭхоКГ, Холтер) имеет смысл обсудить с кардиологом при сомнениях.",
+            "(Я понимаю, что это одноканальное ЭКГ отведения I с Apple Watch, а не медицинский диагноз.)",
+            "",
+            "## Профиль спортсмена",
+            "- Пол / возраст: \(sexText), \(ageText)",
+            "- Рост / вес: \(heightText), \(weightText)",
+            String(format: "- ЧСС макс / покой / порог: %.0f / %.0f / %.0f уд/мин", profile.maxHeartRate, profile.restingHeartRate, profile.thresholdHeartRate),
+            "",
+            "## Запись ЭКГ (Apple Watch, Lead I)",
+            "- Дата и время: \(df.string(from: recording.startDate))",
+            String(format: "- Длительность / частота: %.0f сек / %.0f Гц", recording.durationSec, recording.samplingFrequencyHz),
+            "- Классификация Apple: \(recording.localizedClassification) (\(recording.classification))"
+        ]
+
+        if let hr = recording.avgHeartRateBpm {
+            out.append(String(format: "- Средний пульс на ленте: %.0f уд/мин", hr))
+        }
+        if !recording.symptoms.isEmpty {
+            out.append("- Отмеченные симптомы: \(recording.symptoms.joined(separator: ", "))")
+        }
+        if let rr = recording.rrSummary {
+            out.append("- Автоанализ R-R по сырому сигналу: \(rr.beatCount) ударов, ср. R-R \(String(format: "%.0f мс", rr.meanRRMs)) (мин \(String(format: "%.0f", rr.minRRMs)) / макс \(String(format: "%.0f", rr.maxRRMs)) мс)")
+            out.append(String(format: "- Вариабельность на ленте: RMSSD %.1f мс | SDNN %.1f мс | резких отклонений R-R (>22%%): %d | качество сигнала: %@", rr.rmssdMs, rr.sdnnMs, rr.irregularBeatsCount, rr.signalQuality))
+        }
+
+        out.append("")
+        out.append("## Ночная биометрия (последние 7 дней vs 30-дн. норма)")
+        let bio30 = Array(recentBiometrics.suffix(30))
+        let bio7 = Array(recentBiometrics.suffix(7))
+        func avgOpt(_ arr: [Double]) -> Double? { arr.isEmpty ? nil : arr.reduce(0, +) / Double(arr.count) }
+        if let rhr7 = avgOpt(bio7.compactMap(\.restingHeartRateBpm)), let rhr30 = avgOpt(bio30.compactMap(\.restingHeartRateBpm)) {
+            out.append(String(format: "- Пульс покоя (RHR): %.1f уд/мин (норма 30 дн.: %.1f)", rhr7, rhr30))
+        }
+        if let hrv7 = avgOpt(bio7.compactMap(\.effectiveHRVMs)), let hrv30 = avgOpt(bio30.compactMap(\.effectiveHRVMs)) {
+            let label = bio7.last?.usesRMSSD == true ? "HRV RMSSD" : "HRV SDNN"
+            out.append(String(format: "- %@: %.1f мс (норма 30 дн.: %.1f)", label, hrv7, hrv30))
+        }
+        if let slp7 = avgOpt(bio7.compactMap(\.sleepTotalMinutes)) {
+            out.append(String(format: "- Сон (ср. за 7 дн.): %.1f ч", slp7 / 60.0))
+        }
+        if let temp = bio7.last?.wristTempDeltaC {
+            out.append(String(format: "- Температура запястья (отклонение): %+.2f °C", temp))
+        }
+        if let resp = bio7.last?.respiratoryRate {
+            out.append(String(format: "- Частота дыхания во сне: %.1f /мин", resp))
+        }
+        if let vo2 = bio30.compactMap(\.vo2Max).last {
+            out.append(String(format: "- VO2Max: %.1f мл/кг/мин", vo2))
+        }
+
+        out.append("")
+        out.append("## Тренировки вокруг даты ЭКГ (±3 дня)")
+        let lo = recording.startDate.addingTimeInterval(-3 * 86400)
+        let hi = recording.startDate.addingTimeInterval(1 * 86400)
+        let nearby = recentWorkouts.filter { !$0.isDeleted && $0.startDate >= lo && $0.startDate <= hi }.prefix(6)
+        if nearby.isEmpty {
+            out.append("- Тренировок за последние 3 дня до записи не найдено.")
+        } else {
+            for w in nearby {
+                let hrsBefore = recording.startDate.timeIntervalSince(w.endDate) / 3600.0
+                let rel = hrsBefore >= 0 ? String(format: "за %.1f ч до ЭКГ", hrsBefore) : String(format: "через %.1f ч после ЭКГ", -hrsBefore)
+                let hrStr = w.avgHeartRate.map { String(format: "ср.пульс %.0f", $0) } ?? ""
+                let hrrStr = w.heartRateRecovery1Min.map { String(format: "HRR1м -%.0f", $0) } ?? ""
+                let rpeStr = w.rpe.map { "RPE \($0)/10" } ?? ""
+                out.append("- \(w.sportType.displayName) (\(rel)): \(formatDuration(w.durationSec)) \(hrStr) \(hrrStr) \(rpeStr)")
+            }
+        }
+
+        return out.joined(separator: "\n")
+    }
+
+    /// CSV сырой ленты ЭКГ (время в сек, напряжение Lead I в мкВ) для анализа скриптом или врачом.
+    public static func exportECGCSV(recording: ECGRecording) -> String {
+        var lines = ["time_sec,lead_I_microvolts"]
+        let hz = max(1.0, recording.samplingFrequencyHz)
+        lines.reserveCapacity(recording.voltageMicrovolts.count + 1)
+        for (idx, uv) in recording.voltageMicrovolts.enumerated() {
+            lines.append(String(format: "%.5f,%.2f", Double(idx) / hz, uv))
+        }
+        return lines.joined(separator: "\n")
+    }
+
     public static func formatDuration(_ sec: Double) -> String {
         let total = Int(sec.rounded())
         let h = total / 3600

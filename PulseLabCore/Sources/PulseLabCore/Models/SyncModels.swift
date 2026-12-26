@@ -15,6 +15,7 @@ public struct SyncDeltaPayload: Codable, Sendable {
     public let weather: [WorkoutWeather]
     public let swimLaps: [SwimLap]
     public let dailyBiometrics: [DailyBiometrics]
+    public let ecgRecordings: [ECGRecording]
     public let athleteProfile: AthleteProfile?
 
     public init(
@@ -29,6 +30,7 @@ public struct SyncDeltaPayload: Codable, Sendable {
         weather: [WorkoutWeather] = [],
         swimLaps: [SwimLap] = [],
         dailyBiometrics: [DailyBiometrics] = [],
+        ecgRecordings: [ECGRecording] = [],
         athleteProfile: AthleteProfile? = nil
     ) {
         self.protocolVersion = protocolVersion
@@ -42,10 +44,11 @@ public struct SyncDeltaPayload: Codable, Sendable {
         self.weather = weather
         self.swimLaps = swimLaps
         self.dailyBiometrics = dailyBiometrics
+        self.ecgRecordings = ecgRecordings
         self.athleteProfile = athleteProfile
     }
 
-    /// Обратная совместимость со старыми версиями протокола (v1 без events/watchAnnotations/weather).
+    /// Обратная совместимость со старыми версиями протокола.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.protocolVersion = try c.decodeIfPresent(Int.self, forKey: .protocolVersion) ?? 1
@@ -59,6 +62,7 @@ public struct SyncDeltaPayload: Codable, Sendable {
         self.weather = try c.decodeIfPresent([WorkoutWeather].self, forKey: .weather) ?? []
         self.swimLaps = try c.decodeIfPresent([SwimLap].self, forKey: .swimLaps) ?? []
         self.dailyBiometrics = try c.decodeIfPresent([DailyBiometrics].self, forKey: .dailyBiometrics) ?? []
+        self.ecgRecordings = try c.decodeIfPresent([ECGRecording].self, forKey: .ecgRecordings) ?? []
         self.athleteProfile = try c.decodeIfPresent(AthleteProfile.self, forKey: .athleteProfile)
     }
 }

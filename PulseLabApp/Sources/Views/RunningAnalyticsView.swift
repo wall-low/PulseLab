@@ -57,6 +57,29 @@ public struct RunningAnalyticsView: View {
                         )
                     }
 
+                    // Биомеханика бега (Apple Watch) + 1-мин восстановление пульса
+                    if summary.avgPowerWatts30d != nil || summary.avgGCTMs30d != nil || summary.avgHRR1Min30d != nil {
+                        SectionCard(title: "Техника бега и восстановление пульса (30 дн.)", subtitle: "Данные с Apple Watch – сравнивай похожие пробежки между собой") {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 10)], spacing: 10) {
+                                if let p = summary.avgPowerWatts30d {
+                                    biomechTile("Мощность", String(format: "%.0f Вт", p), .orange)
+                                }
+                                if let gct = summary.avgGCTMs30d {
+                                    biomechTile("Контакт с землёй", String(format: "%.0f мс", gct), .blue)
+                                }
+                                if let osc = summary.avgVertOscCm30d {
+                                    biomechTile("Колебания", String(format: "%.1f см", osc), .teal)
+                                }
+                                if let st = summary.avgStrideM30d {
+                                    biomechTile("Длина шага", String(format: "%.2f м", st), .green)
+                                }
+                                if let hrr = summary.avgHRR1Min30d {
+                                    biomechTile("Сброс пульса (1м)", String(format: "-%.0f уд/мин", hrr), .purple)
+                                }
+                            }
+                        }
+                    }
+
                     // Недельный километраж за 12 недель
                     if !summary.weeklyVolumes.isEmpty {
                         SectionCard(title: "Километраж по неделям", subtitle: "Последние 12 недель") {
@@ -136,10 +159,21 @@ public struct RunningAnalyticsView: View {
         }
         #if os(iOS)
         .refreshable {
-            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: true)
+            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: !store.isGarminConnected)
+            await store.autoSyncGarminIfConnected(force: true)
         }
         #endif
         .navigationTitle("Бег")
+    }
+
+    private func biomechTile(_ title: String, _ value: String, _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(tint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func recordTile(_ rec: RunningRecord) -> some View {

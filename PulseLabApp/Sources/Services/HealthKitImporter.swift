@@ -115,6 +115,12 @@ public final class HealthKitImporter: @unchecked Sendable {
             HKQuantityType(.heartRateVariabilitySDNN),
             HKQuantityType(.vo2Max),
             HKQuantityType(.respiratoryRate),
+            HKQuantityType(.appleSleepingWristTemperature),
+            HKQuantityType(.heartRateRecoveryOneMinute),
+            HKQuantityType(.runningPower),
+            HKQuantityType(.runningGroundContactTime),
+            HKQuantityType(.runningVerticalOscillation),
+            HKQuantityType(.runningStrideLength),
             HKQuantityType(.activeEnergyBurned),
             HKQuantityType(.distanceWalkingRunning),
             HKQuantityType(.distanceCycling),
@@ -122,7 +128,8 @@ public final class HealthKitImporter: @unchecked Sendable {
             HKQuantityType(.swimmingStrokeCount),
             HKQuantityType(.height),
             HKQuantityType(.bodyMass),
-            HKCategoryType(.sleepAnalysis)
+            HKCategoryType(.sleepAnalysis),
+            HKObjectType.electrocardiogramType()
         ]
 
         if let dob = HKObjectType.characteristicType(forIdentifier: .dateOfBirth) {
@@ -137,6 +144,9 @@ public final class HealthKitImporter: @unchecked Sendable {
             readTypes.insert(HKQuantityType(.crossCountrySkiingSpeed))
             readTypes.insert(HKQuantityType(.workoutEffortScore))
             readTypes.insert(HKQuantityType(.estimatedWorkoutEffortScore))
+        }
+        if #available(iOS 27.0, *) {
+            readTypes.insert(HKQuantityType(.heartRateVariabilityRMSSD))
         }
 
         try await store.requestAuthorization(toShare: [], read: readTypes)
@@ -228,10 +238,11 @@ public final class HealthKitImporter: @unchecked Sendable {
         }
         try? repository.saveStateValue(Array(pendingIDs), forKey: Self.pendingDetailIDsKey)
 
-        // 4. Обновляем биометрию за последние 5 дней + профиль тела (возраст, пол, рост, вес)
+        // 4. Обновляем биометрию за последние 5 дней + профиль тела + записи ЭКГ
         let bioStart = Calendar.current.date(byAdding: .day, value: currentAnchor == nil ? -90 : -5, to: Date()) ?? .distantPast
         try await importBiometrics(startDate: bioStart, warnings: &warnings)
         await importAthleteBodyProfile()
+        await importECGRecordings(daysBack: currentAnchor == nil ? 90 : 14, warnings: &warnings)
 
         // Всегда пересчитываем Recovery/Readiness и ATL/CTL/TSB, чтобы свежий сон/HRV/RHR сразу отражались даже в дни отдыха
         try AnalysisOrchestrator.recomputePerformanceHistory(repository: repository, through: Date())
@@ -352,6 +363,9 @@ public final class HealthKitImporter: @unchecked Sendable {
                         updatedAt: Date()
                     )
                     try repository.upsertWorkout(workout)
+                    if !events.isEmpty {
+                        try repository.replaceWorkoutEvents(workoutID: hk.uuid, events: events)
+                    }
                     totalImported += 1
                 }
             }
@@ -445,7 +459,16 @@ public final class HealthKitImporter: @unchecked Sendable {
         let maxHR = hrPoints.filter { $0.bpm > 30 && $0.bpm < 240 }.map(\.bpm).max()
         let dist = resolveDistanceMeters(for: hk, sport: sport)
         let kcal = hk.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
-        let effortRPE = await fetchEffortScore(for: hk) ?? extractEffortScore(from: hk)
+        let effortResult = await fetchEffortScore(for: hk)
+        let effortRPE = effortResult?.score ?? extractEffortScore(from: hk)
+        let effortIsEst = effortResult?.isEstimated ?? false
+
+        // Биомеханика бега (Apple Watch) и 1-минутное восстановление пульса (HRR 1 мин)
+        let runPower = hk.statistics(for: HKQuantityType(.runningPower))?.averageQuantity()?.doubleValue(for: .watt())
+        let runGCT = hk.statistics(for: HKQuantityType(.runningGroundContactTime))?.averageQuantity()?.doubleValue(for: .secondUnit(with: .milli))
+        let runVertOsc = hk.statistics(for: HKQuantityType(.runningVerticalOscillation))?.averageQuantity()?.doubleValue(for: .meterUnit(with: .centi))
+        let runStride = hk.statistics(for: HKQuantityType(.runningStrideLength))?.averageQuantity()?.doubleValue(for: .meter())
+        let hrr1Min = await fetchHeartRateRecovery1Min(for: hk)
 
         let workout = Workout(
             id: hk.uuid,
@@ -460,6 +483,12 @@ public final class HealthKitImporter: @unchecked Sendable {
             maxHeartRate: maxHR,
             activeEnergyKcal: kcal,
             rpe: effortRPE,
+            rpeIsEstimated: effortRPE != nil ? effortIsEst : nil,
+            heartRateRecovery1Min: hrr1Min,
+            avgRunningPowerWatts: runPower,
+            avgGroundContactTimeMs: runGCT,
+            avgVerticalOscillationCm: runVertOsc,
+            avgStrideLengthM: runStride,
             temperatureCelsius: hkWeatherTempC,
             poolLengthMeters: poolLen,
             sourceApp: hk.sourceRevision.source.name,
@@ -632,19 +661,18 @@ public final class HealthKitImporter: @unchecked Sendable {
     }
 
     /// Читает оценку усилия (1–10) по связанным семплам тренировки (iOS 18+ workoutEffortScore).
-    private func fetchEffortScore(for workout: HKWorkout) async -> Int? {
+    private func fetchEffortScore(for workout: HKWorkout) async -> (score: Int, isEstimated: Bool)? {
         if #available(iOS 18.0, *) {
             let unit = HKUnit.appleEffortScore()
             let relatedPred = HKQuery.predicateForWorkoutEffortSamplesRelated(workout: workout, activity: nil)
             if let manual = (try? await fetchQuantitySamples(type: HKQuantityType(.workoutEffortScore), predicate: relatedPred))?.last {
                 let val = manual.quantity.doubleValue(for: unit)
-                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+                if val >= 1 && val <= 10 { return (Int(val.rounded()), false) }
             }
             if let est = (try? await fetchQuantitySamples(type: HKQuantityType(.estimatedWorkoutEffortScore), predicate: relatedPred))?.last {
                 let val = est.quantity.doubleValue(for: unit)
-                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+                if val >= 1 && val <= 10 { return (Int(val.rounded()), true) }
             }
-            // Запасной поиск по интервалу тренировки, если образец не связан через relationship
             let timePred = HKQuery.predicateForSamples(
                 withStart: workout.startDate.addingTimeInterval(-60),
                 end: workout.endDate.addingTimeInterval(600),
@@ -652,12 +680,26 @@ public final class HealthKitImporter: @unchecked Sendable {
             )
             if let manual = (try? await fetchQuantitySamples(type: HKQuantityType(.workoutEffortScore), predicate: timePred))?.last {
                 let val = manual.quantity.doubleValue(for: unit)
-                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+                if val >= 1 && val <= 10 { return (Int(val.rounded()), false) }
             }
             if let est = (try? await fetchQuantitySamples(type: HKQuantityType(.estimatedWorkoutEffortScore), predicate: timePred))?.last {
                 let val = est.quantity.doubleValue(for: unit)
-                if val >= 1 && val <= 10 { return Int(val.rounded()) }
+                if val >= 1 && val <= 10 { return (Int(val.rounded()), true) }
             }
+        }
+        return nil
+    }
+
+    private func fetchHeartRateRecovery1Min(for workout: HKWorkout) async -> Double? {
+        let pred = HKQuery.predicateForSamples(
+            withStart: workout.endDate.addingTimeInterval(-30),
+            end: workout.endDate.addingTimeInterval(300),
+            options: []
+        )
+        let bpmUnit = HKUnit.count().unitDivided(by: .minute())
+        if let sample = (try? await fetchQuantitySamples(type: HKQuantityType(.heartRateRecoveryOneMinute), predicate: pred))?.first {
+            let val = sample.quantity.doubleValue(for: bpmUnit)
+            if val > 0 && val < 120 { return val }
         }
         return nil
     }
@@ -729,7 +771,10 @@ public final class HealthKitImporter: @unchecked Sendable {
 
     private func mapSport(_ hk: HKWorkout) -> SportType {
         switch hk.workoutActivityType {
-        case .crossCountrySkiing: return .skiSkate
+        case .crossCountrySkiing:
+            return detectSkiStyleFromMetadata(hk.metadata) ?? .skiSkate
+        case .snowSports, .downhillSkiing, .skatingSports:
+            return detectSkiStyleFromMetadata(hk.metadata) ?? .skiSkate
         case .swimming:
             let loc = hk.metadata?[HKMetadataKeySwimmingLocationType] as? Int
             return (loc == HKWorkoutSwimmingLocationType.openWater.rawValue) ? .swimOpenWater : .swimPool
@@ -737,8 +782,42 @@ public final class HealthKitImporter: @unchecked Sendable {
         case .walking: return .walking
         case .traditionalStrengthTraining, .functionalStrengthTraining: return .strength
         case .cycling: return .cycling
-        default: return .other
+        case .other:
+            // Garmin Connect иногда пишет лыжные тренировки как .other, но оставляет название в metadata
+            if let skiFromMeta = detectSkiStyleFromMetadata(hk.metadata) {
+                return skiFromMeta
+            }
+            if #available(iOS 18.0, *),
+               let skiDist = hk.statistics(for: HKQuantityType(.distanceCrossCountrySkiing))?.sumQuantity()?.doubleValue(for: .meter()),
+               skiDist > 0 {
+                return .skiSkate
+            }
+            return .other
+        default:
+            return detectSkiStyleFromMetadata(hk.metadata) ?? .other
         }
+    }
+
+    private func detectSkiStyleFromMetadata(_ metadata: [String: Any]?) -> SportType? {
+        guard let metadata, !metadata.isEmpty else { return nil }
+        let combined = metadata.values
+            .compactMap { $0 as? String }
+            .joined(separator: " ")
+            .lowercased()
+        guard !combined.isEmpty else { return nil }
+
+        let isClassic = combined.contains("classic") || combined.contains("классик")
+        let isSkate = combined.contains("skate") || combined.contains("конёк") || combined.contains("конек")
+        let isSki = combined.contains("ski")
+            || combined.contains("лыж")
+            || combined.contains("cross country")
+            || combined.contains("xc_")
+            || combined.contains("nordic")
+
+        if isClassic { return .skiClassic }
+        if isSkate && isSki { return .skiSkate }
+        if isSki { return .skiSkate }
+        return nil
     }
 
     private func fetchWorkouts(predicate: NSPredicate) async throws -> [HKWorkout] {
@@ -885,55 +964,8 @@ public final class HealthKitImporter: @unchecked Sendable {
             byDay[key] ?? DailyBiometrics(dateKey: key)
         }
 
-        do {
-            let rhrSamples = try await fetchQuantitySamples(type: HKQuantityType(.restingHeartRate), predicate: predicate)
-            let bpmUnit = HKUnit.count().unitDivided(by: .minute())
-            for s in rhrSamples {
-                let key = df.string(from: s.startDate)
-                var b = ensureDay(key)
-                b.restingHeartRateBpm = s.quantity.doubleValue(for: bpmUnit)
-                byDay[key] = b
-            }
-        } catch {
-            warnings.append("RHR: \(error.localizedDescription)")
-        }
-
-        do {
-            let hrvSamples = try await fetchQuantitySamples(type: HKQuantityType(.heartRateVariabilitySDNN), predicate: predicate)
-            let msUnit = HKUnit.secondUnit(with: .milli)
-            var hrvNightBuckets: [String: [Double]] = [:]
-            var hrvAllBuckets: [String: [Double]] = [:]
-            for s in hrvSamples {
-                let key = df.string(from: s.startDate)
-                let val = s.quantity.doubleValue(for: msUnit)
-                hrvAllBuckets[key, default: []].append(val)
-                if calendar.component(.hour, from: s.startDate) < 9 {
-                    hrvNightBuckets[key, default: []].append(val)
-                }
-            }
-            for (key, allVals) in hrvAllBuckets {
-                let preferred = hrvNightBuckets[key] ?? allVals
-                var b = ensureDay(key)
-                b.hrvSDNNMs = Self.median(preferred)
-                byDay[key] = b
-            }
-        } catch {
-            warnings.append("HRV: \(error.localizedDescription)")
-        }
-
-        do {
-            let vo2Samples = try await fetchQuantitySamples(type: HKQuantityType(.vo2Max), predicate: predicate)
-            let vo2Unit = HKUnit(from: "ml/kg*min")
-            for s in vo2Samples {
-                let key = df.string(from: s.startDate)
-                var b = ensureDay(key)
-                b.vo2Max = s.quantity.doubleValue(for: vo2Unit)
-                byDay[key] = b
-            }
-        } catch {
-            warnings.append("VO2Max: \(error.localizedDescription)")
-        }
-
+        // 1. Сначала сон, чтобы фильтровать ночные HRV / дыхание строго по интервалам сна
+        var mergedSleep: [DateInterval] = []
         do {
             let sleepSamples = try await fetchCategorySamples(type: HKCategoryType(.sleepAnalysis), predicate: predicate)
             let asleepValues: Set<Int> = [
@@ -945,7 +977,7 @@ public final class HealthKitImporter: @unchecked Sendable {
             let asleepIntervals = sleepSamples
                 .filter { asleepValues.contains($0.value) && $0.endDate > $0.startDate }
                 .map { DateInterval(start: $0.startDate, end: $0.endDate) }
-            let mergedSleep = Self.mergeOverlappingIntervals(asleepIntervals)
+            mergedSleep = Self.mergeOverlappingIntervals(asleepIntervals)
 
             var sleepTotalsByDay: [String: Double] = [:]
             for interval in mergedSleep {
@@ -961,10 +993,233 @@ public final class HealthKitImporter: @unchecked Sendable {
             warnings.append("Sleep: \(error.localizedDescription)")
         }
 
+        func isDuringSleep(_ date: Date) -> Bool {
+            mergedSleep.contains { $0.contains(date) }
+        }
+
+        // 2. Пульс покоя (RHR)
+        do {
+            let rhrSamples = try await fetchQuantitySamples(type: HKQuantityType(.restingHeartRate), predicate: predicate)
+            let bpmUnit = HKUnit.count().unitDivided(by: .minute())
+            for s in rhrSamples {
+                let key = df.string(from: s.startDate)
+                var b = ensureDay(key)
+                b.restingHeartRateBpm = s.quantity.doubleValue(for: bpmUnit)
+                byDay[key] = b
+            }
+        } catch {
+            warnings.append("RHR: \(error.localizedDescription)")
+        }
+
+        // 3. Нативный HRV RMSSD (watchOS 27 / iOS 27), строго во сне (или до 9:00 если сон не записан)
+        if #available(iOS 27.0, *) {
+            do {
+                let rmssdSamples = try await fetchQuantitySamples(type: HKQuantityType(.heartRateVariabilityRMSSD), predicate: predicate)
+                let msUnit = HKUnit.secondUnit(with: .milli)
+                var sleepBuckets: [String: [Double]] = [:]
+                var fallbackBuckets: [String: [Double]] = [:]
+                for s in rmssdSamples {
+                    let key = df.string(from: s.startDate)
+                    let val = s.quantity.doubleValue(for: msUnit)
+                    if isDuringSleep(s.startDate) {
+                        sleepBuckets[key, default: []].append(val)
+                    } else if calendar.component(.hour, from: s.startDate) < 9 {
+                        fallbackBuckets[key, default: []].append(val)
+                    }
+                }
+                for key in Set(sleepBuckets.keys).union(fallbackBuckets.keys) {
+                    if let vals = sleepBuckets[key] ?? fallbackBuckets[key], !vals.isEmpty {
+                        var b = ensureDay(key)
+                        b.hrvRMSSDMs = Self.median(vals)
+                        byDay[key] = b
+                    }
+                }
+            } catch {
+                warnings.append("RMSSD: \(error.localizedDescription)")
+            }
+        }
+
+        // 4. HRV SDNN (во сне, для обратной совместимости со старыми датами)
+        do {
+            let hrvSamples = try await fetchQuantitySamples(type: HKQuantityType(.heartRateVariabilitySDNN), predicate: predicate)
+            let msUnit = HKUnit.secondUnit(with: .milli)
+            var sleepBuckets: [String: [Double]] = [:]
+            var nightBuckets: [String: [Double]] = [:]
+            var allBuckets: [String: [Double]] = [:]
+            for s in hrvSamples {
+                let key = df.string(from: s.startDate)
+                let val = s.quantity.doubleValue(for: msUnit)
+                allBuckets[key, default: []].append(val)
+                if isDuringSleep(s.startDate) {
+                    sleepBuckets[key, default: []].append(val)
+                } else if calendar.component(.hour, from: s.startDate) < 9 {
+                    nightBuckets[key, default: []].append(val)
+                }
+            }
+            for (key, allVals) in allBuckets {
+                let preferred = sleepBuckets[key] ?? nightBuckets[key] ?? allVals
+                var b = ensureDay(key)
+                b.hrvSDNNMs = Self.median(preferred)
+                byDay[key] = b
+            }
+        } catch {
+            warnings.append("HRV: \(error.localizedDescription)")
+        }
+
+        // 5. Частота дыхания во сне
+        do {
+            let respSamples = try await fetchQuantitySamples(type: HKQuantityType(.respiratoryRate), predicate: predicate)
+            let unit = HKUnit.count().unitDivided(by: .minute())
+            var sleepResp: [String: [Double]] = [:]
+            var allResp: [String: [Double]] = [:]
+            for s in respSamples {
+                let key = df.string(from: s.startDate)
+                let val = s.quantity.doubleValue(for: unit)
+                guard val >= 6 && val <= 40 else { continue }
+                allResp[key, default: []].append(val)
+                if isDuringSleep(s.startDate) || calendar.component(.hour, from: s.startDate) < 9 {
+                    sleepResp[key, default: []].append(val)
+                }
+            }
+            for (key, allVals) in allResp {
+                let chosen = sleepResp[key] ?? allVals
+                if !chosen.isEmpty {
+                    var b = ensureDay(key)
+                    b.respiratoryRate = Self.median(chosen)
+                    byDay[key] = b
+                }
+            }
+        } catch {
+            warnings.append("RespRate: \(error.localizedDescription)")
+        }
+
+        // 6. Температура запястья во сне (отклонение от личной 30-дневной медианы)
+        do {
+            let tempStart = Calendar.current.date(byAdding: .day, value: -35, to: startDate) ?? startDate
+            let tempPred = HKQuery.predicateForSamples(withStart: tempStart, end: endDate, options: .strictStartDate)
+            let tempSamples = try await fetchQuantitySamples(type: HKQuantityType(.appleSleepingWristTemperature), predicate: tempPred)
+            let cUnit = HKUnit.degreeCelsius()
+            let sortedTemps = tempSamples.sorted { $0.endDate < $1.endDate }
+            var historyTemps: [Double] = []
+            for s in sortedTemps {
+                let val = s.quantity.doubleValue(for: cUnit)
+                if s.endDate >= startDate, historyTemps.count >= 4 {
+                    let base = Self.median(historyTemps)
+                    let key = df.string(from: s.endDate)
+                    var b = ensureDay(key)
+                    b.wristTempDeltaC = val - base
+                    byDay[key] = b
+                }
+                historyTemps.append(val)
+                if historyTemps.count > 30 { historyTemps.removeFirst() }
+            }
+        } catch {
+            warnings.append("WristTemp: \(error.localizedDescription)")
+        }
+
+        // 7. VO2 Max
+        do {
+            let vo2Samples = try await fetchQuantitySamples(type: HKQuantityType(.vo2Max), predicate: predicate)
+            let vo2Unit = HKUnit(from: "ml/kg*min")
+            for s in vo2Samples {
+                let key = df.string(from: s.startDate)
+                var b = ensureDay(key)
+                b.vo2Max = s.quantity.doubleValue(for: vo2Unit)
+                byDay[key] = b
+            }
+        } catch {
+            warnings.append("VO2Max: \(error.localizedDescription)")
+        }
+
         try repository.db.transaction {
             for bio in byDay.values {
                 try repository.upsertDailyBiometrics(bio)
             }
+        }
+    }
+
+    /// Импорт записей ЭКГ Apple Watch (Lead I) + сырого напряжения и автоанализа R-R интервалов.
+    public func importECGRecordings(daysBack: Int = 90, warnings: inout [String]) async {
+        let start = Calendar.current.date(byAdding: .day, value: -daysBack, to: Date()) ?? .distantPast
+        let pred = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
+        do {
+            let ecgSamples = try await fetchECGSamples(predicate: pred, limit: 20)
+            let bpmUnit = HKUnit.count().unitDivided(by: .minute())
+            for sample in ecgSamples {
+                // Не перечитываем сырой сигнал, если запись уже есть в БД
+                if (try? repository.fetchECGRecording(id: sample.uuid)) != nil { continue }
+
+                let voltages = (try? await fetchECGVoltages(for: sample)) ?? []
+                let hz = sample.samplingFrequency?.doubleValue(for: .hertz()) ?? 512.0
+                let rr = ECGAnalyzer.analyze(voltages: voltages, samplingHz: hz)
+
+                let cls: String = {
+                    switch sample.classification {
+                    case .sinusRhythm: return "sinusRhythm"
+                    case .atrialFibrillation: return "atrialFibrillation"
+                    case .inconclusiveLowHeartRate: return "inconclusiveLowHeartRate"
+                    case .inconclusiveHighHeartRate: return "inconclusiveHighHeartRate"
+                    case .inconclusivePoorReading: return "inconclusivePoorReading"
+                    case .inconclusiveOther: return "inconclusiveOther"
+                    default: return "notSet"
+                    }
+                }()
+
+                let rec = ECGRecording(
+                    id: sample.uuid,
+                    startDate: sample.startDate,
+                    durationSec: sample.endDate.timeIntervalSince(sample.startDate),
+                    classification: cls,
+                    avgHeartRateBpm: sample.averageHeartRate?.doubleValue(for: bpmUnit),
+                    samplingFrequencyHz: hz,
+                    symptoms: sample.symptomsStatus == .present ? ["Отмечены симптомы на часах"] : [],
+                    voltageMicrovolts: voltages,
+                    rrSummary: rr,
+                    updatedAt: Date()
+                )
+                try? repository.upsertECGRecording(rec)
+            }
+        } catch {
+            warnings.append("ECG: \(error.localizedDescription)")
+        }
+    }
+
+    private func fetchECGSamples(predicate: NSPredicate?, limit: Int) async throws -> [HKElectrocardiogram] {
+        try await withCheckedThrowingContinuation { cont in
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            let q = HKSampleQuery(
+                sampleType: HKObjectType.electrocardiogramType(),
+                predicate: predicate,
+                limit: limit,
+                sortDescriptors: [sort]
+            ) { _, samples, error in
+                if let error { cont.resume(throwing: error); return }
+                cont.resume(returning: (samples as? [HKElectrocardiogram]) ?? [])
+            }
+            store.execute(q)
+        }
+    }
+
+    private func fetchECGVoltages(for ecg: HKElectrocardiogram) async throws -> [Float] {
+        try await withCheckedThrowingContinuation { cont in
+            var values: [Float] = []
+            values.reserveCapacity(ecg.numberOfVoltageMeasurements)
+            let uvUnit = HKUnit.voltUnit(with: .micro)
+            let q = HKElectrocardiogramQuery(ecg) { _, result in
+                switch result {
+                case .measurement(let m):
+                    if let qVal = m.quantity(for: .appleWatchSimilarToLeadI) {
+                        values.append(Float(qVal.doubleValue(for: uvUnit)))
+                    }
+                case .done:
+                    cont.resume(returning: values)
+                case .error(let err):
+                    cont.resume(throwing: err)
+                @unknown default:
+                    break
+                }
+            }
+            store.execute(q)
         }
     }
 

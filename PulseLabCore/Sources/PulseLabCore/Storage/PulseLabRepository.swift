@@ -27,9 +27,11 @@ public final class PulseLabRepository: Sendable {
             INSERT INTO workouts (
                 id, sport_type, start_date, end_date, duration_sec, moving_duration_sec,
                 distance_m, elevation_gain_m, elevation_loss_m, avg_hr, max_hr,
-                active_energy_kcal, trimp, include_in_load, rpe, snow_condition, temperature_c,
+                active_energy_kcal, trimp, include_in_load, rpe, rpe_is_estimated,
+                hrr_1min, run_power_w, run_gct_ms, run_vert_osc_cm, run_stride_m,
+                snow_condition, temperature_c,
                 pool_length_m, notes, source_app, calc_version, updated_at, user_updated_at, is_deleted
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 sport_type = CASE
                     WHEN excluded.user_updated_at IS NOT NULL AND (workouts.user_updated_at IS NULL OR excluded.user_updated_at >= workouts.user_updated_at)
@@ -56,8 +58,20 @@ public final class PulseLabRepository: Sendable {
                 rpe = CASE
                     WHEN excluded.user_updated_at IS NOT NULL AND (workouts.user_updated_at IS NULL OR excluded.user_updated_at >= workouts.user_updated_at)
                     THEN excluded.rpe
+                    WHEN excluded.rpe IS NOT NULL AND COALESCE(excluded.rpe_is_estimated, 0) = 0 THEN excluded.rpe
                     ELSE COALESCE(workouts.rpe, excluded.rpe)
                 END,
+                rpe_is_estimated = CASE
+                    WHEN excluded.user_updated_at IS NOT NULL AND (workouts.user_updated_at IS NULL OR excluded.user_updated_at >= workouts.user_updated_at)
+                    THEN COALESCE(excluded.rpe_is_estimated, 0)
+                    WHEN excluded.rpe IS NOT NULL AND COALESCE(excluded.rpe_is_estimated, 0) = 0 THEN 0
+                    ELSE COALESCE(workouts.rpe_is_estimated, excluded.rpe_is_estimated)
+                END,
+                hrr_1min = COALESCE(excluded.hrr_1min, workouts.hrr_1min),
+                run_power_w = COALESCE(excluded.run_power_w, workouts.run_power_w),
+                run_gct_ms = COALESCE(excluded.run_gct_ms, workouts.run_gct_ms),
+                run_vert_osc_cm = COALESCE(excluded.run_vert_osc_cm, workouts.run_vert_osc_cm),
+                run_stride_m = COALESCE(excluded.run_stride_m, workouts.run_stride_m),
                 snow_condition = CASE
                     WHEN excluded.user_updated_at IS NOT NULL AND (workouts.user_updated_at IS NULL OR excluded.user_updated_at >= workouts.user_updated_at)
                     THEN excluded.snow_condition
@@ -103,6 +117,12 @@ public final class PulseLabRepository: Sendable {
             .optionalReal(workout.trimp),
             workout.includeInTrainingLoad.map { .bool($0) } ?? .null,
             .optionalInt(workout.rpe),
+            workout.rpeIsEstimated.map { .bool($0) } ?? .null,
+            .optionalReal(workout.heartRateRecovery1Min),
+            .optionalReal(workout.avgRunningPowerWatts),
+            .optionalReal(workout.avgGroundContactTimeMs),
+            .optionalReal(workout.avgVerticalOscillationCm),
+            .optionalReal(workout.avgStrideLengthM),
             .optionalText(workout.snowCondition?.rawValue),
             .optionalReal(workout.temperatureCelsius),
             .optionalReal(workout.poolLengthMeters),
@@ -522,12 +542,13 @@ public final class PulseLabRepository: Sendable {
     public func upsertDailyBiometrics(_ bio: DailyBiometrics) throws {
         let sql = """
             INSERT INTO daily_biometrics (
-                date_key, rhr_bpm, hrv_sdnn_ms, sleep_total_min, sleep_deep_min,
+                date_key, rhr_bpm, hrv_sdnn_ms, hrv_rmssd_ms, sleep_total_min, sleep_deep_min,
                 sleep_rem_min, sleep_core_min, respiratory_rate, vo2max, wrist_temp_delta, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(date_key) DO UPDATE SET
                 rhr_bpm = COALESCE(excluded.rhr_bpm, daily_biometrics.rhr_bpm),
                 hrv_sdnn_ms = COALESCE(excluded.hrv_sdnn_ms, daily_biometrics.hrv_sdnn_ms),
+                hrv_rmssd_ms = COALESCE(excluded.hrv_rmssd_ms, daily_biometrics.hrv_rmssd_ms),
                 sleep_total_min = COALESCE(excluded.sleep_total_min, daily_biometrics.sleep_total_min),
                 sleep_deep_min = COALESCE(excluded.sleep_deep_min, daily_biometrics.sleep_deep_min),
                 sleep_rem_min = COALESCE(excluded.sleep_rem_min, daily_biometrics.sleep_rem_min),
@@ -541,6 +562,7 @@ public final class PulseLabRepository: Sendable {
             .text(bio.dateKey),
             .optionalReal(bio.restingHeartRateBpm),
             .optionalReal(bio.hrvSDNNMs),
+            .optionalReal(bio.hrvRMSSDMs),
             .optionalReal(bio.sleepTotalMinutes),
             .optionalReal(bio.sleepDeepMinutes),
             .optionalReal(bio.sleepREMMinutes),
@@ -563,6 +585,7 @@ public final class PulseLabRepository: Sendable {
                 dateKey: dateKey,
                 restingHeartRateBpm: row.double("rhr_bpm"),
                 hrvSDNNMs: row.double("hrv_sdnn_ms"),
+                hrvRMSSDMs: row.double("hrv_rmssd_ms"),
                 sleepTotalMinutes: row.double("sleep_total_min"),
                 sleepDeepMinutes: row.double("sleep_deep_min"),
                 sleepREMMinutes: row.double("sleep_rem_min"),
@@ -573,6 +596,84 @@ public final class PulseLabRepository: Sendable {
                 updatedAt: row.date("updated_at") ?? Date()
             )
         }
+    }
+
+    // MARK: - ECG Recordings (Apple Watch Lead I)
+
+    public func upsertECGRecording(_ ecg: ECGRecording) throws {
+        let symptomsJSON = String(data: try JSONEncoder().encode(ecg.symptoms), encoding: .utf8)
+        let rrJSON = try ecg.rrSummary.flatMap { String(data: try JSONEncoder().encode($0), encoding: .utf8) }
+        let compressedVoltage: Data? = ecg.voltageMicrovolts.isEmpty ? nil : try TrackCompression.compress(ecg.voltageMicrovolts)
+
+        let sql = """
+            INSERT INTO ecg_recordings (
+                id, start_date, duration_sec, classification, avg_hr, sampling_hz,
+                symptoms_json, voltage_lzfse, rr_summary_json, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                classification = excluded.classification,
+                avg_hr = COALESCE(excluded.avg_hr, ecg_recordings.avg_hr),
+                symptoms_json = COALESCE(excluded.symptoms_json, ecg_recordings.symptoms_json),
+                voltage_lzfse = COALESCE(excluded.voltage_lzfse, ecg_recordings.voltage_lzfse),
+                rr_summary_json = COALESCE(excluded.rr_summary_json, ecg_recordings.rr_summary_json),
+                updated_at = MAX(ecg_recordings.updated_at, excluded.updated_at);
+        """
+        try db.run(sql, bindings: [
+            .text(ecg.id.uuidString),
+            .date(ecg.startDate),
+            .real(ecg.durationSec),
+            .text(ecg.classification),
+            .optionalReal(ecg.avgHeartRateBpm),
+            .real(ecg.samplingFrequencyHz),
+            .optionalText(symptomsJSON),
+            compressedVoltage.map { .blob($0) } ?? .null,
+            .optionalText(rrJSON),
+            .date(ecg.updatedAt)
+        ])
+    }
+
+    public func fetchECGRecordings(limit: Int = 50, includeVoltage: Bool = false) throws -> [ECGRecording] {
+        let sql = includeVoltage
+            ? "SELECT * FROM ecg_recordings ORDER BY start_date DESC LIMIT ?;"
+            : "SELECT id, start_date, duration_sec, classification, avg_hr, sampling_hz, symptoms_json, NULL AS voltage_lzfse, rr_summary_json, updated_at FROM ecg_recordings ORDER BY start_date DESC LIMIT ?;"
+        let rows = try db.query(sql, bindings: [.integer(Int64(limit))])
+        return rows.compactMap { mapECG($0, includeVoltage: includeVoltage) }
+    }
+
+    public func fetchECGRecording(id: UUID) throws -> ECGRecording? {
+        let rows = try db.query(
+            "SELECT * FROM ecg_recordings WHERE id = ? LIMIT 1;",
+            bindings: [.text(id.uuidString)]
+        )
+        return rows.first.flatMap { mapECG($0, includeVoltage: true) }
+    }
+
+    private func mapECG(_ row: SQLiteRow, includeVoltage: Bool) -> ECGRecording? {
+        guard let id = row.uuid("id"),
+              let startDate = row.date("start_date"),
+              let classification = row.string("classification") else { return nil }
+        let symptoms: [String] = row.string("symptoms_json")
+            .flatMap { $0.data(using: .utf8) }
+            .flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        let rr: ECGRRSummary? = row.string("rr_summary_json")
+            .flatMap { $0.data(using: .utf8) }
+            .flatMap { try? JSONDecoder().decode(ECGRRSummary.self, from: $0) }
+        var voltages: [Float] = []
+        if includeVoltage, let blob = row.data("voltage_lzfse") {
+            voltages = (try? TrackCompression.decompress([Float].self, from: blob)) ?? []
+        }
+        return ECGRecording(
+            id: id,
+            startDate: startDate,
+            durationSec: row.double("duration_sec") ?? 30.0,
+            classification: classification,
+            avgHeartRateBpm: row.double("avg_hr"),
+            samplingFrequencyHz: row.double("sampling_hz") ?? 512.0,
+            symptoms: symptoms,
+            voltageMicrovolts: voltages,
+            rrSummary: rr,
+            updatedAt: row.date("updated_at") ?? startDate
+        )
     }
 
     public func upsertDailyPerformance(_ items: [DailyPerformance]) throws {
@@ -738,6 +839,7 @@ public final class PulseLabRepository: Sendable {
                 dateKey: key,
                 restingHeartRateBpm: row.double("rhr_bpm"),
                 hrvSDNNMs: row.double("hrv_sdnn_ms"),
+                hrvRMSSDMs: row.double("hrv_rmssd_ms"),
                 sleepTotalMinutes: row.double("sleep_total_min"),
                 sleepDeepMinutes: row.double("sleep_deep_min"),
                 sleepREMMinutes: row.double("sleep_rem_min"),
@@ -748,6 +850,13 @@ public final class PulseLabRepository: Sendable {
                 updatedAt: row.date("updated_at") ?? Date()
             )
         }
+
+        // 5. Записи ЭКГ (Apple Watch Lead I)
+        let ecgRows = try db.query(
+            "SELECT * FROM ecg_recordings WHERE updated_at > ? ORDER BY start_date DESC LIMIT 25;",
+            bindings: [.date(since)]
+        )
+        let ecgs = ecgRows.compactMap { mapECG($0, includeVoltage: true) }
 
         let profile = try fetchAthleteProfile()
         let devID = try localDeviceID()
@@ -761,6 +870,7 @@ public final class PulseLabRepository: Sendable {
             weather: weatherItems,
             swimLaps: laps,
             dailyBiometrics: biometrics,
+            ecgRecordings: ecgs,
             athleteProfile: profile
         )
     }
@@ -809,6 +919,9 @@ public final class PulseLabRepository: Sendable {
             for bio in payload.dailyBiometrics {
                 try upsertDailyBiometrics(bio)
             }
+            for ecg in payload.ecgRecordings {
+                try upsertECGRecording(ecg)
+            }
             if let incomingProfile = payload.athleteProfile {
                 let current = try fetchAthleteProfile()
                 if incomingProfile.updatedAt >= current.updatedAt {
@@ -846,6 +959,12 @@ public final class PulseLabRepository: Sendable {
             trimp: row.double("trimp"),
             includeInTrainingLoad: row.int("include_in_load").map { $0 != 0 },
             rpe: row.int("rpe"),
+            rpeIsEstimated: row.int("rpe_is_estimated").map { $0 != 0 },
+            heartRateRecovery1Min: row.double("hrr_1min"),
+            avgRunningPowerWatts: row.double("run_power_w"),
+            avgGroundContactTimeMs: row.double("run_gct_ms"),
+            avgVerticalOscillationCm: row.double("run_vert_osc_cm"),
+            avgStrideLengthM: row.double("run_stride_m"),
             snowCondition: row.string("snow_condition").flatMap(SnowCondition.init(rawValue:)),
             temperatureCelsius: row.double("temperature_c"),
             poolLengthMeters: row.double("pool_length_m"),

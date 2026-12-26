@@ -183,7 +183,7 @@ public enum PerformanceEngine {
             var weightedSum = 0.0
             var weightTotal = 0.0
 
-            if let hrv = bio?.hrvSDNNMs {
+            if let hrv = bio?.effectiveHRVMs {
                 let z = zScore(value: hrv, history: hrvWindow)
                 drivers.hrvZScore = z
                 if let z {

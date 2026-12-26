@@ -24,10 +24,141 @@ public struct SettingsSyncView: View {
     @State private var showExporter = false
     @State private var showImporter = false
     @State private var exportDoc = PulseLabBackupDocument()
+    @State private var showGarminSetup = false
+    @State private var garminKeyDraft = ""
 
     public var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                // Подключение Garmin Connect через официальный Personal API Key
+                SectionCard(
+                    title: "У вас часы Garmin?",
+                    subtitle: "Подключите Garmin Personal API Key для полной загрузки GPS-карт, кругов, рельефа и посекундного пульса"
+                ) {
+                    if store.isGarminConnected {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Garmin Personal API подключён")
+                                    .font(.subheadline.weight(.semibold))
+                                if let d = store.lastGarminSyncDate {
+                                    Text("Последний синк: \(d.formatted(date: .abbreviated, time: .shortened))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button("Изменить ключ") {
+                                garminKeyDraft = store.garminAPIKey
+                                showGarminSetup.toggle()
+                            }
+                            .font(.caption)
+                        }
+
+                        if let p = store.garminSyncProgress {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ProgressView(value: p)
+                                if let label = store.garminSyncLabel {
+                                    Text(label).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+
+                        HStack(spacing: 10) {
+                            Button {
+                                Task { await store.syncFromGarmin(limit: 40) }
+                            } label: {
+                                Label("Синхронизировать Garmin", systemImage: "arrow.triangle.2.circlepath")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.blue)
+                            .disabled(store.isBusy)
+
+                            Button {
+                                Task { await store.syncFromGarmin(limit: 120) }
+                            } label: {
+                                Label("Архив (120)", systemImage: "clock.arrow.circlepath")
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(store.isBusy)
+                        }
+                    } else {
+                        Button {
+                            garminKeyDraft = store.garminAPIKey
+                            showGarminSetup.toggle()
+                        } label: {
+                            Label("У меня Garmin – вставить API-ключ", systemImage: "key.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.blue)
+                    }
+
+                    if showGarminSetup {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("1. Открой connect.garmin.com в браузере → Настройки аккаунта → Personal API Key → Create Key.\n2. Скопируй ключ и вставь сюда:")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
+                            SecureField("Вставь Garmin Personal API Key", text: $garminKeyDraft)
+                                .textFieldStyle(.roundedBorder)
+
+                            HStack(spacing: 10) {
+                                Button("Сохранить и загрузить") {
+                                    store.saveGarminAPIKey(garminKeyDraft)
+                                    showGarminSetup = false
+                                    Task { await store.syncFromGarmin(limit: 40) }
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(garminKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isBusy)
+
+                                if store.isGarminConnected {
+                                    Button("Удалить ключ", role: .destructive) {
+                                        store.saveGarminAPIKey("")
+                                        garminKeyDraft = ""
+                                        showGarminSetup = false
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                        }
+                        .padding(10)
+                        .background(Color.blue.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+
+                // Быстрый переход к ЭКГ (Apple Watch) и экспорту для ИИ
+                SectionCard(
+                    title: "ЭКГ (Apple Watch → ИИ)",
+                    subtitle: "Просмотр ленты Lead I, расчёт R-R интервалов и готовый промпт со спортивным контекстом"
+                ) {
+                    NavigationLink {
+                        ECGExportView(store: store)
+                    } label: {
+                        HStack {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.title3)
+                                .foregroundStyle(.red)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Открыть записи ЭКГ")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Text("В базе: \(store.ecgRecordings.count) записей")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(10)
+                        .background(Color.red.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 #if os(iOS)
                 SectionCard(
                     title: "Apple Здоровье (автосинхронизация)",

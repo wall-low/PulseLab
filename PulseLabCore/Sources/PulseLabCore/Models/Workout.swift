@@ -16,6 +16,12 @@ public struct Workout: Identifiable, Codable, Equatable, Sendable {
     public var trimp: Double?
     public var includeInTrainingLoad: Bool?
     public var rpe: Int?
+    public var rpeIsEstimated: Bool?
+    public var heartRateRecovery1Min: Double?
+    public var avgRunningPowerWatts: Double?
+    public var avgGroundContactTimeMs: Double?
+    public var avgVerticalOscillationCm: Double?
+    public var avgStrideLengthM: Double?
     public var snowCondition: SnowCondition?
     public var temperatureCelsius: Double?
     public var poolLengthMeters: Double?
@@ -42,6 +48,12 @@ public struct Workout: Identifiable, Codable, Equatable, Sendable {
         trimp: Double? = nil,
         includeInTrainingLoad: Bool? = nil,
         rpe: Int? = nil,
+        rpeIsEstimated: Bool? = nil,
+        heartRateRecovery1Min: Double? = nil,
+        avgRunningPowerWatts: Double? = nil,
+        avgGroundContactTimeMs: Double? = nil,
+        avgVerticalOscillationCm: Double? = nil,
+        avgStrideLengthM: Double? = nil,
         snowCondition: SnowCondition? = nil,
         temperatureCelsius: Double? = nil,
         poolLengthMeters: Double? = nil,
@@ -67,6 +79,12 @@ public struct Workout: Identifiable, Codable, Equatable, Sendable {
         self.trimp = trimp
         self.includeInTrainingLoad = includeInTrainingLoad
         self.rpe = rpe
+        self.rpeIsEstimated = rpeIsEstimated
+        self.heartRateRecovery1Min = heartRateRecovery1Min
+        self.avgRunningPowerWatts = avgRunningPowerWatts
+        self.avgGroundContactTimeMs = avgGroundContactTimeMs
+        self.avgVerticalOscillationCm = avgVerticalOscillationCm
+        self.avgStrideLengthM = avgStrideLengthM
         self.snowCondition = snowCondition
         self.temperatureCelsius = temperatureCelsius
         self.poolLengthMeters = poolLengthMeters

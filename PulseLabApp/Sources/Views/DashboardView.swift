@@ -3,10 +3,9 @@ import Charts
 import PulseLabCore
 
 public struct DashboardView: View {
-    let store: PulseLabStore
-
-    private var latestPerf: DailyPerformance? { store.dailyPerformance.last }
-    private var latestBio: DailyBiometrics? { store.dailyBiometrics.last }
+    @Bindable var store: PulseLabStore
+    @State private var showGarminOnboardingSheet = false
+    @State private var garminKeyInput = ""
 
     private var last7DaysBySport: [(title: String, value: String, icon: String, tint: Color)] {
         let cutoff = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? .distantPast
@@ -30,46 +29,69 @@ public struct DashboardView: View {
     public var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                // 1. Главная карточка: Совет на сегодня + факторы восстановления
-                DailyRecommendationCard(recommendation: store.dailyRecommendation)
+                // 0. При первом запуске (пустая база): быстрый выбор часов Apple Watch или Garmin
+                if store.workouts.isEmpty {
+                    SectionCard(
+                        title: "Добро пожаловать в PulseLab",
+                        subtitle: "Выбери свои часы, чтобы загрузить тренировки"
+                    ) {
+                        VStack(spacing: 10) {
+                            #if os(iOS)
+                            Button {
+                                Task { await store.importFromHealthKit(daysBack: 90) }
+                            } label: {
+                                Label("Apple Watch (Apple Здоровье)", systemImage: "applewatch")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.green)
+                            .disabled(store.isBusy)
+                            #endif
 
-                // 2. Основные показатели
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 12)], spacing: 12) {
-                    MetricCard(
-                        title: "Восстановление",
-                        value: latestPerf?.recoveryScore.map { String(format: "%.0f / 100", $0) } ?? "–",
-                        subtitle: latestPerf?.readinessScore.map { String(format: "Готовность: %.0f", $0) },
-                        helpText: "Оценка восстановления по твоей 30-дневной норме сна, пульса покоя и вариабельности пульса (не медицинский показатель).",
-                        systemImage: "heart.circle.fill",
-                        tint: .green
-                    )
-                    MetricCard(
-                        title: "База (6 нед.)",
-                        value: latestPerf.map { String(format: "%.1f", $0.ctl) } ?? "–",
-                        subtitle: latestPerf.map { String(format: "Баланс: %+.1f", $0.tsb) },
-                        helpText: "Привычная нагрузка за 6 недель (CTL) и текущий баланс свежести (TSB). Ходьба не накручивает нагрузку.",
-                        systemImage: "chart.line.uptrend.xyaxis",
-                        tint: .blue
-                    )
-                    MetricCard(
-                        title: "Вариабельность",
-                        value: latestBio?.hrvSDNNMs.map { String(format: "%.0f мс", $0) } ?? "–",
-                        subtitle: latestBio?.restingHeartRateBpm.map { String(format: "Пульс покоя: %.0f", $0) },
-                        helpText: "Вариабельность пульса (HRV SDNN, ночная медиана). Чем выше твоей нормы, тем лучше восстановление.",
-                        systemImage: "waveform.path.ecg",
-                        tint: .purple
-                    )
-                    MetricCard(
-                        title: "Сон",
-                        value: latestBio?.sleepTotalMinutes.map { String(format: "%.1f ч", $0 / 60.0) } ?? "–",
-                        subtitle: latestBio?.vo2Max.map { String(format: "VO2 Max: %.1f", $0) },
-                        helpText: "Общая длительность сна за последнюю ночь без дублирования источников.",
-                        systemImage: "bed.double.fill",
-                        tint: .indigo
-                    )
+                            Button {
+                                garminKeyInput = store.garminAPIKey
+                                showGarminOnboardingSheet = true
+                            } label: {
+                                Label("У меня Garmin – вставить API-ключ", systemImage: "key.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.blue)
+                            .disabled(store.isBusy)
+                        }
+                    }
                 }
 
-                // 3. Раздельный объём за 7 дней по видам спорта
+                // 1. Интерактивный вердикт дня: «Стоит ли сегодня бегать / на лыжи?»
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("План на сегодня")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(store.dailyRecommendation.confidence.rawValue)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Picker("План", selection: $store.plannedSportToday) {
+                        ForEach(PlannedSportChoice.allCases) { choice in
+                            Text(choice.rawValue).tag(choice)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Picker("Самочувствие", selection: $store.morningFeelingToday) {
+                        ForEach(MorningFeeling.allCases) { f in
+                            Text(f.rawValue).tag(f)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+
+                    DailyRecommendationCard(recommendation: store.dailyRecommendation)
+                }
+
+                // 2. Раздельный объём за 7 дней по видам спорта
                 SectionCard(title: "Объём за 7 дней", subtitle: "Раздельно по видам спорта (без бытовой ходьбы)") {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)], spacing: 10) {
                         ForEach(last7DaysBySport, id: \.title) { item in
@@ -95,73 +117,33 @@ public struct DashboardView: View {
                     }
                 }
 
-                // 4. Недельные зоны 80/20 + RPE vs TRIMP
+                // 3. Недельные зоны пульса (только если есть реальные HR-треки)
                 if store.weeklyZones7d.hasData {
                     WeeklyZoneBalanceCard(distribution: store.weeklyZones7d, compact: true)
                 }
 
-                // 5. Быстрый доступ ко всем разделам (особенно удобно на iPhone)
+                // 4. Быстрые переходы (Форма, Прогресс, ЭКГ)
                 #if os(iOS)
-                SectionCard(title: "Разделы аналитики", subtitle: nil) {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        quickNavTile("Нагрузка", subtitle: "ATL / CTL / Зоны", icon: "flame.fill", tint: .orange) {
-                            TrainingLoadView(store: store)
-                        }
-                        quickNavTile("Восстановление", subtitle: "HRV / RHR / Сон", icon: "heart.circle.fill", tint: .green) {
-                            RecoveryView(store: store)
-                        }
-                        quickNavTile("Прогресс", subtitle: "По месяцам и годам", icon: "chart.line.uptrend.xyaxis", tint: .blue) {
-                            LongTermProgressView(store: store)
-                        }
-                        quickNavTile("Плавание", subtitle: "SWOLF и темп", icon: "figure.pool.swim", tint: .cyan) {
-                            SwimAnalyticsView(store: store)
-                        }
-                        quickNavTile("Сравнение", subtitle: "Период к периоду", icon: "arrow.left.arrow.right", tint: .indigo) {
-                            ComparisonsView(store: store)
-                        }
-                        quickNavTile("AI-аналитика", subtitle: "Отчёт и MCP", icon: "sparkles", tint: .purple) {
-                            AIBridgeView(store: store)
-                        }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    quickNavTile("Форма и нагрузка", subtitle: "TRIMP, sRPE, Vitals", icon: "flame.fill", tint: .orange) {
+                        TrainingLoadView(store: store)
+                    }
+                    quickNavTile("Прогресс", subtitle: "По месяцам и сезонам", icon: "chart.line.uptrend.xyaxis", tint: .blue) {
+                        LongTermProgressView(store: store)
+                    }
+                    quickNavTile("ЭКГ для ИИ", subtitle: "\(store.ecgRecordings.count) записей", icon: "waveform.path.ecg", tint: .red) {
+                        ECGExportView(store: store)
                     }
                 }
                 #endif
 
-                // 6. График Форма / Усталость за 30 дней
-                if !store.dailyPerformance.isEmpty {
-                    SectionCard(title: "Динамика формы и усталости", subtitle: "CTL (форма 42 дн.) и ATL (усталость 7 дн.)") {
-                        Chart {
-                            ForEach(store.dailyPerformance.suffix(30)) { day in
-                                LineMark(
-                                    x: .value("Дата", day.dateKey),
-                                    y: .value("CTL", day.ctl),
-                                    series: .value("Метрика", "Форма (CTL)")
-                                )
-                                .foregroundStyle(.blue)
-                                .interpolationMethod(.catmullRom)
-                                .lineStyle(StrokeStyle(lineWidth: 2.5))
-
-                                LineMark(
-                                    x: .value("Дата", day.dateKey),
-                                    y: .value("ATL", day.atl),
-                                    series: .value("Метрика", "Усталость (ATL)")
-                                )
-                                .foregroundStyle(.orange)
-                                .interpolationMethod(.catmullRom)
-                                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 3]))
-                            }
-                        }
-                        .chartXAxis(.hidden)
-                        .frame(height: 185)
-                    }
-                }
-
-                // 7. Последние тренировки
+                // 5. Последние тренировки
                 SectionCard(title: "Последние тренировки", subtitle: "Нажми, чтобы открыть подробный разбор") {
                     if store.workouts.isEmpty {
                         ContentUnavailableView(
                             "Нет тренировок",
                             systemImage: "figure.skiing.crosscountry",
-                            description: Text("Импортируй данные из Apple Health на iPhone или загрузи демо-данные в Настройках.")
+                            description: Text("Импортируй данные из Apple Health на iPhone или синхронизируй с Mac.")
                         )
                     } else {
                         VStack(spacing: 10) {
@@ -179,12 +161,50 @@ public struct DashboardView: View {
             }
             .padding(16)
         }
+        .task {
+            if store.todayGlideForecast == nil {
+                await store.refreshTodayGlideForecast()
+            }
+        }
         #if os(iOS)
         .refreshable {
-            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: true)
+            await store.autoSyncHealthKitIfConnected(showToastIfEmpty: !store.isGarminConnected)
+            await store.autoSyncGarminIfConnected(force: true)
+            await store.refreshTodayGlideForecast()
         }
         #endif
-        .navigationTitle("PulseLab")
+        .navigationTitle("Сегодня")
+        .sheet(isPresented: $showGarminOnboardingSheet) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Подключение Garmin Connect")
+                        .font(.title3.weight(.bold))
+                    Text("1. Открой сайт connect.garmin.com и войди в аккаунт.\n2. Перейди в Настройки аккаунта → Personal API Key → Create Key.\n3. Скопируй ключ и вставь ниже – PulseLab загрузит полные тренировки с картой, кругами, рельефом и пульсом.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    SecureField("Вставь Garmin Personal API Key", text: $garminKeyInput)
+                        .textFieldStyle(.roundedBorder)
+                    Button {
+                        store.saveGarminAPIKey(garminKeyInput)
+                        showGarminOnboardingSheet = false
+                        Task { await store.syncFromGarmin(limit: 40) }
+                    } label: {
+                        Text("Сохранить и загрузить тренировки")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(garminKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Spacer()
+                }
+                .padding(20)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Закрыть") { showGarminOnboardingSheet = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -222,7 +242,7 @@ public struct DashboardView: View {
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -261,28 +281,42 @@ public struct DailyRecommendationCard: View {
                     .background(accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Совет на сегодня")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
                     Text(recommendation.headline)
                         .font(.headline)
                         .foregroundStyle(.primary)
+                    Text("Пульс: \(recommendation.targetHRBand)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(accent)
                 }
                 Spacer()
             }
 
-            if !recommendation.suggestedSession.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(recommendation.suggestedSession)
-                        .font(.subheadline)
-                    Text("Ориентир пульса: \(recommendation.targetHRBand)")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(accent)
+            if let alert = recommendation.overnightAlert {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(alert)
+                        .font(.caption)
+                        .foregroundStyle(.primary)
                 }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+
+            if !recommendation.suggestedSession.isEmpty {
+                Text(recommendation.suggestedSession)
+                    .font(.subheadline)
+            }
+
+            if let expected = recommendation.expectedOutput {
+                Label(expected, systemImage: "speedometer")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
 
             if !recommendation.drivers.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 95), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 8)], spacing: 8) {
                     ForEach(recommendation.drivers) { d in
                         let c: Color = d.tone == .good ? .green : (d.tone == .warn ? .orange : .secondary)
                         VStack(alignment: .leading, spacing: 2) {
@@ -312,12 +346,12 @@ public struct DailyRecommendationCard: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(accent.opacity(0.25), lineWidth: 1)
+                .stroke(accent.opacity(0.28), lineWidth: 1)
         )
     }
 }
 
-// MARK: - Reusable Weekly HR Zone Balance (80/20) Card
+// MARK: - Reusable Weekly HR Zone Balance Card
 
 public struct WeeklyZoneBalanceCard: View {
     let distribution: WeeklyZoneDistribution
@@ -334,10 +368,9 @@ public struct WeeklyZoneBalanceCard: View {
     public var body: some View {
         SectionCard(
             title: "Пульсовые зоны (\(distribution.days) дн.)",
-            subtitle: "\(distribution.statusTitle) • \(Int(distribution.hrCoveragePercent.rounded()))% с пульсом"
+            subtitle: "\(distribution.statusTitle) • \(distribution.hrTrackedWorkouts) из \(distribution.workoutCount) с треком"
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                // Полоса 80/20 (Лёгкие Z1–Z2 / Средняя Z3 / Тяжёлые Z4–Z5)
                 GeometryReader { geo in
                     HStack(spacing: 2) {
                         let eW = max(0, geo.size.width * (distribution.easyPercent / 100.0))
@@ -464,9 +497,9 @@ public struct WorkoutRowView: View {
                             .monospacedDigit()
                     }
                     if let rpe = workout.rpe {
-                        Text("RPE \(rpe)")
+                        Text(workout.rpeIsEstimated == true ? "≈RPE \(rpe)" : "RPE \(rpe)")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(workout.rpeIsEstimated == true ? Color.secondary : Color.orange)
                             .monospacedDigit()
                     }
                 }

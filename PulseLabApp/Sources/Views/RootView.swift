@@ -1,32 +1,24 @@
 import SwiftUI
 
 public enum SidebarTab: String, CaseIterable, Identifiable {
-    case dashboard = "Сводка"
+    case dashboard = "Сегодня"
     case ski = "Лыжи"
     case running = "Бег"
-    case swim = "Плавание"
-    case load = "Нагрузка"
-    case recovery = "Восстановление"
+    case load = "Форма"
     case progress = "Прогресс"
-    case comparisons = "Сравнение"
     case history = "История"
-    case ai = "AI-аналитика"
     case settings = "Настройки"
 
     public var id: String { rawValue }
 
     public var symbolName: String {
         switch self {
-        case .dashboard: return "square.grid.2x2.fill"
+        case .dashboard: return "sun.max.fill"
         case .ski: return "figure.skiing.crosscountry"
         case .running: return "figure.run"
-        case .progress: return "chart.line.uptrend.xyaxis"
-        case .swim: return "figure.pool.swim"
-        case .recovery: return "heart.circle.fill"
         case .load: return "flame.fill"
+        case .progress: return "chart.line.uptrend.xyaxis"
         case .history: return "clock.arrow.circlepath"
-        case .comparisons: return "arrow.left.arrow.right"
-        case .ai: return "sparkles"
         case .settings: return "gearshape.fill"
         }
     }
@@ -45,7 +37,7 @@ public struct RootView: View {
                 set: { selectedTab = $0 }
             )) {
                 NavigationStack { DashboardView(store: store) }
-                    .tabItem { Label("Сводка", systemImage: "square.grid.2x2.fill") }
+                    .tabItem { Label("Сегодня", systemImage: "sun.max.fill") }
                     .tag(SidebarTab.dashboard)
 
                 NavigationStack { SkiAnalyticsView(store: store) }
@@ -71,7 +63,7 @@ public struct RootView: View {
                         .tag(tab)
                 }
                 .navigationTitle("PulseLab")
-                .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 210)
             } detail: {
                 NavigationStack {
                     detailView(for: selectedTab ?? .dashboard)
@@ -79,16 +71,22 @@ public struct RootView: View {
             }
             #endif
         }
-        #if os(iOS)
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
-                Task { await store.autoSyncHealthKitIfConnected() }
+                Task {
+                    #if os(iOS)
+                    await store.autoSyncHealthKitIfConnected()
+                    #endif
+                    await store.autoSyncGarminIfConnected()
+                }
             }
         }
         .task {
+            #if os(iOS)
             await store.autoSyncHealthKitIfConnected()
+            #endif
+            await store.autoSyncGarminIfConnected()
         }
-        #endif
         .overlay(alignment: .bottom) {
             if let message = store.statusMessage {
                 Text(message)
@@ -117,13 +115,9 @@ public struct RootView: View {
         case .dashboard: DashboardView(store: store)
         case .ski: SkiAnalyticsView(store: store)
         case .running: RunningAnalyticsView(store: store)
-        case .progress: LongTermProgressView(store: store)
-        case .swim: SwimAnalyticsView(store: store)
-        case .recovery: RecoveryView(store: store)
         case .load: TrainingLoadView(store: store)
+        case .progress: LongTermProgressView(store: store)
         case .history: HistoryView(store: store)
-        case .comparisons: ComparisonsView(store: store)
-        case .ai: AIBridgeView(store: store)
         case .settings: SettingsSyncView(store: store)
         }
     }

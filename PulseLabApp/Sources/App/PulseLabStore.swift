@@ -25,11 +25,19 @@ public final class PulseLabStore {
     public var workouts: [Workout] = []
     public var dailyPerformance: [DailyPerformance] = []
     public var dailyBiometrics: [DailyBiometrics] = []
+    public var ecgRecordings: [ECGRecording] = []
     public var profile: AthleteProfile = AthleteProfile()
     public var weatherByWorkoutID: [UUID: WorkoutWeather] = [:]
     public var todayGlideForecast: GlideForecast?
     public var forecastLocationTitle: String = "Саратов"
     public var isLoadingForecast: Bool = false
+
+    public var plannedSportToday: PlannedSportChoice = .auto {
+        didSet { recomputeTodayDecision() }
+    }
+    public var morningFeelingToday: MorningFeeling = .normal {
+        didSet { recomputeTodayDecision() }
+    }
 
     public var weeklyZones7d: WeeklyZoneDistribution = .empty(days: 7)
     public var weeklyZones28d: WeeklyZoneDistribution = .empty(days: 28)
@@ -44,6 +52,14 @@ public final class PulseLabStore {
     public var syncState: PeerSyncState = .idle
     public var statusMessage: String?
     public var isBusy: Bool = false
+
+    // Garmin Personal API (ключ хранится локально на устройстве, в синк не передаётся)
+    private static let garminKeyDefaultsKey = "pulselab_garmin_personal_api_key_v1"
+    public var garminAPIKey: String = ""
+    public var garminSyncProgress: Double?
+    public var garminSyncLabel: String?
+    public var lastGarminSyncDate: Date?
+    public var isGarminConnected: Bool { !garminAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     public init() {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -120,6 +136,9 @@ public final class PulseLabStore {
         }
         #endif
 
+        self.garminAPIKey = UserDefaults.standard.string(forKey: Self.garminKeyDefaultsKey) ?? ""
+        self.lastGarminSyncDate = try? repository.fetchStateValue(Date.self, forKey: "garmin_last_sync_date_v1")
+
         reloadAll()
         manager.start()
     }
@@ -128,6 +147,7 @@ public final class PulseLabStore {
         workouts = (try? repository.fetchWorkouts(limit: 5_000)) ?? []
         dailyPerformance = ((try? repository.fetchDailyPerformance(limitDays: 1_825)) ?? []).reversed()
         dailyBiometrics = ((try? repository.fetchDailyBiometrics(limitDays: 1_825)) ?? []).reversed()
+        ecgRecordings = (try? repository.fetchECGRecordings(limit: 30, includeVoltage: false)) ?? []
         profile = (try? repository.fetchAthleteProfile()) ?? AthleteProfile()
         weatherByWorkoutID = (try? repository.fetchAllWorkoutWeather()) ?? [:]
 
@@ -160,13 +180,6 @@ public final class PulseLabStore {
             days: 28
         )
         let pLoad = TrainingInsightsEngine.computePerceivedLoadInsight(workouts: workouts)
-        let rec = TrainingInsightsEngine.buildDailyRecommendation(
-            latestPerformance: dailyPerformance.last,
-            latestBiometrics: dailyBiometrics.last,
-            zone7d: z7,
-            perceivedLoad: pLoad,
-            profile: profile
-        )
         let runSummary = TrainingInsightsEngine.analyzeRunning(
             workouts: workouts,
             tracksByWorkoutID: tracksMap
@@ -175,8 +188,44 @@ public final class PulseLabStore {
         self.weeklyZones7d = z7
         self.weeklyZones28d = z28
         self.perceivedLoad = pLoad
-        self.dailyRecommendation = rec
         self.runningAnalytics = runSummary
+        recomputeTodayDecision()
+    }
+
+    public func recomputeTodayDecision() {
+        self.dailyRecommendation = TrainingInsightsEngine.buildTodayDecision(
+            plannedSport: plannedSportToday,
+            feeling: morningFeelingToday,
+            workouts: workouts,
+            dailyPerformance: dailyPerformance,
+            dailyBiometrics: dailyBiometrics,
+            zone7d: weeklyZones7d,
+            perceivedLoad: perceivedLoad,
+            todayForecast: todayGlideForecast,
+            runningSummary: runningAnalytics,
+            profile: profile
+        )
+    }
+
+    public func loadECGDetail(id: UUID) -> ECGRecording? {
+        try? repository.fetchECGRecording(id: id)
+    }
+
+    public func copyECGPromptForAI(_ recording: ECGRecording) {
+        let full = loadECGDetail(id: recording.id) ?? recording
+        let text = WorkoutExporters.exportECGForAI(
+            recording: full,
+            profile: profile,
+            recentWorkouts: workouts,
+            recentBiometrics: dailyBiometrics
+        )
+        copyToClipboard(text)
+        statusMessage = "ЭКГ + спортивный контекст скопированы для ИИ"
+    }
+
+    public func exportECGCSVText(_ recording: ECGRecording) -> String {
+        let full = loadECGDetail(id: recording.id) ?? recording
+        return WorkoutExporters.exportECGCSV(recording: full)
     }
 
     public func weather(for workoutID: UUID) -> WorkoutWeather? {
@@ -237,6 +286,7 @@ public final class PulseLabStore {
             let forecast = try await OpenMeteoWeatherService.fetchTodayGlideForecast(latitude: lat, longitude: lon)
             self.todayGlideForecast = forecast
             self.forecastLocationTitle = title
+            self.recomputeTodayDecision()
         } catch {
             self.statusMessage = "Не удалось загрузить прогноз погоды: \(error.localizedDescription)"
         }
@@ -317,6 +367,7 @@ public final class PulseLabStore {
         copy.userUpdatedAt = now
         do {
             try repository.upsertWorkout(copy)
+            try AnalysisOrchestrator.analyzeWorkout(id: copy.id, repository: repository)
             try AnalysisOrchestrator.recomputePerformanceHistory(repository: repository, through: Date())
             reloadAll()
         } catch {
@@ -592,4 +643,83 @@ public final class PulseLabStore {
         }
     }
     #endif
+
+    // MARK: - Garmin Connect Personal API (доступно на iPhone и Mac)
+
+    public func saveGarminAPIKey(_ key: String) {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.garminAPIKey = trimmed
+        if trimmed.isEmpty {
+            UserDefaults.standard.removeObject(forKey: Self.garminKeyDefaultsKey)
+            statusMessage = "Ключ Garmin удалён"
+        } else {
+            UserDefaults.standard.set(trimmed, forKey: Self.garminKeyDefaultsKey)
+            statusMessage = "Ключ Garmin сохранён"
+        }
+    }
+
+    public func syncFromGarmin(limit: Int = 40) async {
+        let key = garminAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            statusMessage = "Сначала вставь Garmin Personal API Key"
+            return
+        }
+        isBusy = true
+        garminSyncProgress = 0.03
+        garminSyncLabel = "Подключение к Garmin..."
+        defer {
+            isBusy = false
+            garminSyncProgress = nil
+            garminSyncLabel = nil
+        }
+        do {
+            let report = try await GarminPersonalAPIService.sync(
+                apiKey: key,
+                repository: repository,
+                limit: limit
+            ) { [weak self] progress, label in
+                Task { @MainActor in
+                    self?.garminSyncProgress = progress
+                    self?.garminSyncLabel = label
+                }
+            }
+            let now = Date()
+            self.lastGarminSyncDate = now
+            try? repository.saveStateValue(now, forKey: "garmin_last_sync_date_v1")
+            reloadAll()
+            statusMessage = "Garmin: \(report.importedWorkouts) трен. (\(report.withFullFIT) с GPS/кругами)"
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+
+    /// Тихая автопроверка новых тренировок Garmin при входе в приложение (не чаще раза в 5 минут) или по pull-to-refresh.
+    public func autoSyncGarminIfConnected(force: Bool = false) async {
+        guard isGarminConnected, !isBusy else { return }
+        if !force, let last = lastGarminSyncDate, Date().timeIntervalSince(last) < 300 {
+            return
+        }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let report = try await GarminPersonalAPIService.sync(
+                apiKey: garminAPIKey,
+                repository: repository,
+                limit: 10
+            )
+            let now = Date()
+            self.lastGarminSyncDate = now
+            try? repository.saveStateValue(now, forKey: "garmin_last_sync_date_v1")
+            reloadAll()
+            if report.withFullFIT > 0 {
+                statusMessage = "Garmin: загружено новых тренировок с GPS: \(report.withFullFIT)"
+            } else if force {
+                statusMessage = "Garmin: новых тренировок нет"
+            }
+        } catch {
+            if force {
+                statusMessage = error.localizedDescription
+            }
+        }
+    }
 }
